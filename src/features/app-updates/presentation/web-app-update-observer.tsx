@@ -79,7 +79,7 @@ export function WebAppUpdateObserver() {
     };
   }, []);
 
-  if (Platform.OS !== 'web' || !availableReleaseId) {
+  if (Platform.OS !== 'web') {
     return null;
   }
 
@@ -96,7 +96,8 @@ export function WebAppUpdateObserver() {
       }}
       onConfirm={() => window.location.reload()}
       title="Hay una nueva versión de Niduna"
-      visible
+      visible={Boolean(availableReleaseId)}
+      webTransition="update-dialog"
     />
   );
 }

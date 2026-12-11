@@ -60,3 +60,43 @@ body::before {
     --top-system-background: #0f1428;
   }
 }
+
+:is(#niduna-account-open, #niduna-account-closing, #niduna-update-open, #niduna-update-closing) {
+  --niduna-overlay-enter: 250ms;
+  --niduna-overlay-exit: 150ms;
+  --niduna-overlay-easing: cubic-bezier(0.23, 1, 0.32, 1);
+  opacity: 1;
+  transition: opacity var(--niduna-overlay-enter) var(--niduna-overlay-easing);
+}
+
+:is(#niduna-account-closing, #niduna-update-closing) {
+  opacity: 0;
+  transition-duration: var(--niduna-overlay-exit);
+}
+
+#niduna-update-dialog {
+  scale: 1;
+  transition: scale var(--niduna-overlay-enter) var(--niduna-overlay-easing);
+}
+
+#niduna-update-closing #niduna-update-dialog {
+  scale: 0.97;
+  transition-duration: var(--niduna-overlay-exit);
+}
+
+@starting-style {
+  :is(#niduna-account-open, #niduna-update-open) {
+    opacity: 0;
+  }
+
+  #niduna-update-open #niduna-update-dialog {
+    scale: 0.98;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(#niduna-update-open, #niduna-update-closing) #niduna-update-dialog {
+    scale: none;
+    transition: none;
+  }
+}

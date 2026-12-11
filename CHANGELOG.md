@@ -7,6 +7,8 @@ versión correspondiente.
 
 ## Unreleased
 
+- Agiliza el cierre del panel de cuenta y del aviso de actualización web, respetando la preferencia de movimiento reducido.
+
 - Muestra sugerencias de texto solo después de introducir al menos dos caracteres y evita actualizar el estado de carga de forma síncrona desde un efecto.
 - Oculta el panel de sugerencias cuando no hay coincidencias.
 - Añade sugerencias de texto reutilizables para las notas de cuidados y los conceptos de gastos.

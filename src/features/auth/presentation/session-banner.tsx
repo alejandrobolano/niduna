@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { ChevronRight, History, Settings2, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Modal, Platform, Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/features/auth/presentation/auth-provider';
@@ -10,6 +10,7 @@ import { resolveMemberAvatar, type MemberAvatarVariant } from '@/features/avatar
 import type { FamilyRelationship } from '@/features/family/domain/family';
 import { AnimalAvatar } from '@/features/avatars/presentation/animal-avatar';
 import { ThemePreferenceControl } from '@/shared/presentation/theme-preference-control';
+import { useWebModalPresence } from '@/shared/presentation/use-web-modal-presence';
 import { useThemePreference } from '@/shared/presentation/theme-preference-provider';
 import {
   colors,
@@ -41,10 +42,11 @@ export function SessionBanner({
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [error, setError] = useState<string>();
   const [isOpen, setIsOpen] = useState(false);
+  const { animateOnWeb, mounted } = useWebModalPresence(isOpen, true);
   const appVersion = Constants.expoConfig?.version;
 
   useEffect(() => {
-    if (!isOpen || Platform.OS !== 'web' || typeof document === 'undefined') {
+    if (!mounted || !animateOnWeb || typeof document === 'undefined') {
       return;
     }
 
@@ -56,7 +58,7 @@ export function SessionBanner({
       document.documentElement.style.backgroundColor = palette.surface;
       document.body.style.backgroundColor = palette.surface;
     };
-  }, [isOpen, scheme]);
+  }, [animateOnWeb, mounted, scheme]);
 
   async function handleSignOut() {
     setError(undefined);
@@ -84,12 +86,15 @@ export function SessionBanner({
         <AnimalAvatar accessibilityLabel="Tu avatar" photoUrl={avatarUrl} size={34} variant={resolveMemberAvatar(avatarKey, relationship)} />
       </Pressable>
       <Modal
-        animationType="fade"
+        animationType={animateOnWeb ? 'none' : 'fade'}
         onRequestClose={() => setIsOpen(false)}
         transparent
-        visible={isOpen}
+        visible={mounted}
       >
-        <View style={styles.modalRoot}>
+        <View
+          nativeID={animateOnWeb ? (isOpen ? 'niduna-account-open' : 'niduna-account-closing') : undefined}
+          style={styles.modalRoot}
+        >
           <Pressable
             accessibilityLabel="Cerrar panel de cuenta"
             accessibilityRole="button"
