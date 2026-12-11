@@ -1,5 +1,5 @@
 import { Check, MoonStar, X } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -19,6 +19,7 @@ import {
   type CareRepository,
 } from '@/features/care/application/care-repository';
 import { isSleepEndTimeAllowed } from '@/features/care/application/care-record-management';
+import type { CareDraft } from '@/features/care/application/offline-care-queue';
 import { getDurationMinutes } from '@/features/care/application/care-snapshot';
 import {
   parseHeadCircumferenceMillimeters,
@@ -84,6 +85,8 @@ const measurementSourceOptions = [
 ] satisfies SelectOption<MeasurementSource>[];
 
 interface CareActionSheetProps {
+  enqueueCare: (draft: CareDraft) => Promise<void>;
+  connection: 'live' | 'cached';
   action?: CareAction;
   babyId: string;
   onClose: () => void;
@@ -118,6 +121,8 @@ function getOperationMessage(error: unknown): string {
 }
 
 export function CareActionSheet({
+  enqueueCare,
+  connection,
   action,
   babyId,
   onClose,
@@ -142,6 +147,7 @@ export function CareActionSheet({
     useState<MeasurementSource>('home');
   const [finishActiveSleep, setFinishActiveSleep] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const saving = useRef(false);
   const [errorMessage, setErrorMessage] = useState<string>();
   const [timeSelection, setTimeSelection] = useState<CareEntryTimeSelection>({
     kind: 'now',
@@ -235,10 +241,17 @@ export function CareActionSheet({
   }
 
   async function handleSave() {
-    if (!action || formIsInvalid) {
+    if (!action || formIsInvalid || saving.current) {
+      return;
+    }
+    if (connection === 'cached' && (action === 'sleep' || willFinishSleepWithCare)) {
+      setErrorMessage(action === 'sleep'
+        ? 'Para registrar el sueño necesitas conexión.'
+        : 'Puedes guardar el cuidado sin conexión si desmarcas la opción de registrar el despertar.');
       return;
     }
 
+    saving.current = true;
     setIsSaving(true);
     setErrorMessage(undefined);
 
@@ -246,7 +259,7 @@ export function CareActionSheet({
       const occurredAt = resolveCareEntryTime(timeSelection).toISOString();
 
       if (action === 'feeding') {
-        await repository.recordFeeding({
+        const input = {
           amountMilliliters,
           babyId,
           breastSide: showsBreastSide ? breastSide : undefined,
@@ -254,20 +267,24 @@ export function CareActionSheet({
           notes,
           occurredAt,
           finishActiveSleep: willFinishSleepWithCare,
-        });
+        };
+        if (willFinishSleepWithCare) await repository.recordFeeding(input);
+        else await enqueueCare({ kind: 'feeding', input });
         saveFeedingMethodPreference(babyId, feedingMethod);
       } else if (action === 'diaper') {
-        await repository.recordDiaper({
+        const input = {
           babyId,
           condition: diaperCondition,
           notes,
           occurredAt,
           finishActiveSleep: willFinishSleepWithCare,
-        });
+        };
+        if (willFinishSleepWithCare) await repository.recordDiaper(input);
+        else await enqueueCare({ kind: 'diaper', input });
       } else if (action === 'note') {
-        await repository.recordNote({ babyId, content: notes, occurredAt });
+        await enqueueCare({ kind: 'note', input: { babyId, content: notes, occurredAt } });
       } else if (action === 'measurement') {
-        await repository.recordMeasurement({
+        await enqueueCare({ kind: 'measurement', input: {
           babyId,
           headCircumferenceMillimeters,
           lengthMillimeters,
@@ -275,18 +292,19 @@ export function CareActionSheet({
           occurredAt,
           source: measurementSource,
           weightGrams,
-        });
+        } });
       } else if (openSleep) {
         await repository.finishSleep(openSleep.id, occurredAt);
       } else {
         await repository.startSleep({ babyId, notes, occurredAt });
       }
 
-      onSaved();
+      if (action === 'sleep' || willFinishSleepWithCare) onSaved();
       handleClose();
     } catch (error) {
       setErrorMessage(getOperationMessage(error));
     } finally {
+      saving.current = false;
       setIsSaving(false);
     }
   }

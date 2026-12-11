@@ -19,6 +19,7 @@ import {
 } from '@/features/care/infrastructure/supabase-care-event-mapper';
 import { createProfilePhotoUrls } from '@/features/avatars/infrastructure/profile-photo-urls';
 import { supabase } from '@/shared/infrastructure/supabase/client';
+import { OfflineNetworkError } from '@/shared/infrastructure/offline/network-error';
 import type { Database } from '@/shared/infrastructure/supabase/database.types';
 import { createRealtimeChannelTopic } from '@/shared/infrastructure/supabase/realtime-channel-topic';
 
@@ -283,13 +284,14 @@ export const supabaseCareRepository: CareRepository = {
   },
 
   async load(userId, babyId) {
-    const { data: baby, error: babyError } = await supabase
+    const { data: baby, error: babyError, status } = await supabase
       .from('babies')
       .select('id, birth_date, family_id, life_stage, name')
       .eq('id', babyId)
       .maybeSingle();
 
     if (babyError) {
+      if (status === 0) throw new OfflineNetworkError();
       throwOperationError(babyError.code, babyError.message);
     }
 
@@ -373,6 +375,11 @@ export const supabaseCareRepository: CareRepository = {
       latestWeightResult.error;
 
     if (loadError) {
+      const failures = [
+        membershipResult, eventsResult, notesResult, measurementsResult,
+        medicationAdministrationsResult, birthWeightResult, latestWeightResult,
+      ].filter((result) => result.error);
+      if (failures.every((result) => result.status === 0)) throw new OfflineNetworkError();
       throwOperationError(loadError.code, loadError.message);
     }
 

@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { loadEnvFile } from 'node:process';
 
@@ -20,9 +21,54 @@ const config = {
 };
 const isConfigured = Object.values(config).every(Boolean);
 
+async function listAssets(directory) {
+  const entries = await readdir(resolve(outputDirectory, directory), { withFileTypes: true });
+  return (await Promise.all(entries.map((entry) => {
+    const path = `${directory}/${entry.name}`;
+    return entry.isDirectory() ? listAssets(path) : [`/${path}`];
+  }))).flat();
+}
+
+const shellPaths = (await listAssets('_expo/static')).filter((path) => /\.(?:js|css)$/.test(path)).sort();
+const html = await readFile(resolve(outputDirectory, 'index.html'), 'utf8');
+const cacheVersion = createHash('sha256').update(html).update(JSON.stringify(shellPaths)).digest('hex').slice(0, 20);
+
 const baseWorker = `
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+const cachePrefix = 'niduna-relevo-shell-';
+const shellCache = cachePrefix + '${cacheVersion}';
+const shellPaths = new Set(${JSON.stringify(shellPaths)});
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(shellCache);
+    await cache.addAll(['/', ...shellPaths].map((path) => new Request(path, { cache: 'reload' })));
+    await self.skipWaiting();
+  })());
+});
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((key) => key.startsWith(cachePrefix) && key !== shellCache)
+      .map((key) => caches.delete(key)));
+    await self.clients.claim();
+  })());
+});
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (request.mode === 'navigate' && url.pathname === '/') {
+    event.respondWith(fetch(request).catch(async (error) => {
+      const cached = await (await caches.open(shellCache)).match('/');
+      if (cached) return cached;
+      throw error;
+    }));
+  } else if (shellPaths.has(url.pathname)) {
+    event.respondWith((async () => {
+      const cached = await (await caches.open(shellCache)).match(url.pathname);
+      return cached ?? fetch(request);
+    })());
+  }
+});
 self.addEventListener('notificationclick', (event) => {
   const nidunaUrl = event.notification.data?.nidunaUrl;
 

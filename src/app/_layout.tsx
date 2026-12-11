@@ -13,6 +13,7 @@ import { ExpenseCurrencyPreferenceProvider } from '@/features/baby-expenses/pres
 import { supabaseFeedingVolumePreferenceRepository } from '@/features/care/infrastructure/supabase-feeding-volume-preference-repository';
 import { FeedingVolumePreferenceProvider } from '@/features/care/presentation/feeding-volume-preference-provider';
 import { NativeNotificationObserver } from '@/features/notifications/presentation/native-notification-observer';
+import { useWebOfflineShell } from '@/shared/infrastructure/offline/use-web-offline-shell';
 import { ThemePreferenceProvider, useThemePreference } from '@/shared/presentation/theme-preference-provider';
 import { getColors } from '@/shared/presentation/theme';
 
@@ -39,6 +40,7 @@ function ThemedApp() {
 
 function AuthenticatedApp({ palette, scheme }: { palette: ReturnType<typeof getColors>; scheme: 'light' | 'dark' }) {
   const { session } = useAuth();
+  useWebOfflineShell();
   return (
     <FeedingVolumePreferenceProvider
       key={session?.user.id ?? 'anonymous'}

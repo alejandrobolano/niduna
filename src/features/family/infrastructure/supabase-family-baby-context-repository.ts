@@ -4,6 +4,7 @@ import {
 } from '@/features/family/application/family-baby-context-repository';
 import { mapFamilyBabyGroups } from '@/features/family/infrastructure/family-baby-context-mapper';
 import { supabase } from '@/shared/infrastructure/supabase/client';
+import { OfflineNetworkError } from '@/shared/infrastructure/offline/network-error';
 import { createProfilePhotoUrls } from '@/features/avatars/infrastructure/profile-photo-urls';
 
 const babyPhotosBucket = 'baby-photos';
@@ -20,13 +21,14 @@ export const supabaseFamilyBabyContextRepository: FamilyBabyContextRepository =
     },
 
     async load(userId) {
-      const { data: memberships, error: membershipError } = await supabase
+      const { data: memberships, error: membershipError, status } = await supabase
         .from('family_members')
         .select('id, family_id, role, relationship, created_at')
         .eq('user_id', userId)
         .order('created_at', { ascending: true });
 
       if (membershipError) {
+        if (status === 0) throw new OfflineNetworkError();
         throw new FamilyBabyContextPersistenceError();
       }
 
@@ -61,6 +63,9 @@ export const supabaseFamilyBabyContextRepository: FamilyBabyContextRepository =
         archivedResult.error ?? profileResult.error;
 
       if (error) {
+        const failures = [familiesResult, babiesResult, followersResult, archivedResult, profileResult]
+          .filter((result) => result.error);
+        if (failures.every((result) => result.status === 0)) throw new OfflineNetworkError();
         throw new FamilyBabyContextPersistenceError();
       }
 

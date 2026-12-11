@@ -14,6 +14,7 @@ import {
   loadFamilyBabySelection,
   saveFamilyBabySelection,
 } from '@/features/family/infrastructure/family-baby-selection-storage';
+import { loadWithOfflineSnapshot } from '@/shared/infrastructure/offline/offline-snapshot';
 
 type ContextStatus = 'error' | 'loading' | 'ready';
 
@@ -21,11 +22,18 @@ export function useFamilyBabyContext(
   repository: FamilyBabyContextRepository,
   userId: string,
   preferredBabyId?: string,
+  offlineMode?: 'relevo',
 ) {
   const [families, setFamilies] = useState<FamilyBabyGroup[]>([]);
   const [selection, setSelection] = useState<FamilyBabySelection>();
   const [status, setStatus] = useState<ContextStatus>('loading');
+  const [fromDevice, setFromDevice] = useState(false);
   const selectionRef = useRef<FamilyBabySelection | undefined>(undefined);
+  const loadFamilies = useCallback(async () => {
+    const load = () => repository.load(userId);
+    if (offlineMode === 'relevo') return loadWithOfflineSnapshot(`snapshot:${userId}:family`, load);
+    return { data: await load(), fromDevice: false };
+  }, [offlineMode, repository, userId]);
 
   const storeSelection = useCallback(
     (nextSelection: FamilyBabySelection | undefined) => {
@@ -39,7 +47,7 @@ export function useFamilyBabyContext(
   const refresh = useCallback(
     async (preferred?: FamilyBabySelection) => {
       try {
-        const loadedFamilies = await repository.load(userId);
+        const { data: loadedFamilies, fromDevice } = await loadFamilies();
         const resolvedSelection = resolveFamilyBabySelection(
           loadedFamilies,
           preferred ??
@@ -48,22 +56,22 @@ export function useFamilyBabyContext(
         );
 
         setFamilies(loadedFamilies);
+        setFromDevice(fromDevice);
         storeSelection(resolvedSelection);
         setStatus('ready');
       } catch {
         setStatus('error');
       }
     },
-    [repository, storeSelection, userId],
+    [loadFamilies, storeSelection, userId],
   );
 
   useEffect(() => {
     let active = true;
     const storedSelection = loadFamilyBabySelection(userId);
 
-    void repository
-      .load(userId)
-      .then((loadedFamilies) => {
+    void loadFamilies()
+      .then(({ data: loadedFamilies, fromDevice }) => {
         if (!active) {
           return;
         }
@@ -75,6 +83,7 @@ export function useFamilyBabyContext(
             : undefined) ?? storedSelection,
         );
         setFamilies(loadedFamilies);
+        setFromDevice(fromDevice);
         storeSelection(resolvedSelection);
         setStatus('ready');
       })
@@ -87,7 +96,7 @@ export function useFamilyBabyContext(
     return () => {
       active = false;
     };
-  }, [preferredBabyId, repository, storeSelection, userId]);
+  }, [loadFamilies, preferredBabyId, storeSelection, userId]);
 
   const activeFamily = useMemo(
     () => families.find((family) => family.id === selection?.familyId),
@@ -141,6 +150,7 @@ export function useFamilyBabyContext(
     changeBaby,
     changeFamily,
     families,
+    fromDevice,
     followBaby,
     refresh,
     restoreBaby,

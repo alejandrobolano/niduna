@@ -9,6 +9,7 @@ import {
 import { parseAuthLink } from '@/features/auth/infrastructure/auth-link';
 import { mapSupabaseAuthFailure } from '@/features/auth/infrastructure/supabase-auth-failure';
 import { supabase } from '@/shared/infrastructure/supabase/client';
+import { clearOfflineSnapshots } from '@/shared/infrastructure/offline/offline-snapshot';
 
 function toAuthSession(session: Session | null): AuthSession | null {
   const email = session?.user.email;
@@ -90,10 +91,12 @@ export const supabaseAuthService: AuthService = {
   },
 
   async signOut() {
+    const { data: { session } } = await supabase.auth.getSession();
     const { error } = await supabase.auth.signOut({ scope: 'local' });
     if (error) {
       throw mapSupabaseAuthFailure(error);
     }
+    if (session) await clearOfflineSnapshots(session.user.id).catch(() => undefined);
   },
 
   startAutoRefresh() {

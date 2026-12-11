@@ -79,6 +79,9 @@ import {
   floatingActionContentBottomPadding,
 } from '@/shared/presentation/app-screen-layout';
 import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
+import { loadWithOfflineSnapshot } from '@/shared/infrastructure/offline/offline-snapshot';
+import { useOfflineRecovery } from '@/shared/infrastructure/offline/use-offline-recovery';
+import type { useOfflineCare } from './use-offline-care';
 
 const feedingLabels: Record<FeedingEvent['method'], string> = {
   breast: 'Pecho',
@@ -111,6 +114,8 @@ const measurementSourceLabels: Record<string, string> = {
 };
 
 interface CareHandoffScreenProps {
+  offlineCare: ReturnType<typeof useOfflineCare>;
+  onRefreshContext: () => Promise<void>;
   babyId?: string;
   canCreateBaby: boolean;
   contactRepository: BabyContactRepository;
@@ -675,6 +680,7 @@ function QuickActionPicker({
 
 function DashboardContent({
   dashboard,
+  connection,
   feedingSummary,
   isRefreshing,
   now,
@@ -690,6 +696,7 @@ function DashboardContent({
   userId,
 }: {
   dashboard: CareDashboard;
+  connection: 'live' | 'cached';
   feedingSummary?: DailyCareSummary['feeding'];
   isRefreshing: boolean;
   now: Date;
@@ -962,9 +969,9 @@ function DashboardContent({
               />
             </Pressable>
             <View style={styles.liveBadge}>
-              <View style={styles.liveDot} />
+              {connection === 'live' ? <View style={styles.liveDot} /> : null}
               <Text numberOfLines={1} style={styles.liveText}>
-                En directo
+                {connection === 'live' ? 'En directo' : 'Copia del dispositivo'}
               </Text>
             </View>
           </View>
@@ -987,7 +994,7 @@ function DashboardContent({
 
               return (
                 <TimelineEvent
-                  canEdit={canEdit}
+                  canEdit={connection === 'live' && canEdit}
                   event={event}
                   key={isMedicationAdministration
                     ? `medication:${event.id}`
@@ -1021,6 +1028,8 @@ function DashboardContent({
 }
 
 export function CareHandoffScreen({
+  offlineCare,
+  onRefreshContext,
   babyId: selectedBabyId,
   canCreateBaby,
   contactRepository,
@@ -1054,6 +1063,10 @@ export function CareHandoffScreen({
   const quickActionsLayout = useRef<LayoutRectangle | null>(null);
   const scrollOffset = useRef(0);
   const scrollViewportHeight = useRef(0);
+  useOfflineRecovery(loadError ? () => {
+    setLoadAttempt((current) => current + 1);
+    void onRefreshContext();
+  } : undefined);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 60_000);
@@ -1069,18 +1082,22 @@ export function CareHandoffScreen({
       };
     }
 
-    void repository
-      .load(userId, selectedBabyId)
-      .then((loadedDashboard) => {
+    void loadWithOfflineSnapshot(`snapshot:${userId}:relevo:${selectedBabyId}`, () =>
+      repository.load(userId, selectedBabyId), (loaded) => loaded && {
+        ...loaded,
+        timeline: loaded.timeline.filter((item) => item.type !== 'medication_administration'),
+      })
+      .then(({ data: loadedDashboard, fromDevice }) => {
         if (active) {
-          setLoadError(false);
+          setLoadError(fromDevice);
           setDashboard(loadedDashboard);
-          onDashboardLoaded?.(loadedDashboard);
+          if (!fromDevice) onDashboardLoaded?.(loadedDashboard);
         }
       })
       .catch(() => {
         if (active) {
           setLoadError(true);
+          setDashboard(undefined);
         }
       })
       .finally(() => {
@@ -1142,6 +1159,7 @@ export function CareHandoffScreen({
     setNow(new Date());
     setIsRefreshing(true);
     setLoadAttempt((current) => current + 1);
+    void onRefreshContext();
   }
 
   function handleCareSaved() {
@@ -1205,7 +1223,7 @@ export function CareHandoffScreen({
     );
   }
 
-  if (loadError) {
+  if (loadError && !dashboard) {
     return (
       <SafeAreaView edges={appScreenSafeAreaEdges} style={styles.safeArea}>
         <View style={styles.stateScreen}>
@@ -1219,6 +1237,7 @@ export function CareHandoffScreen({
               setIsLoading(true);
               setLoadError(false);
               setLoadAttempt((current) => current + 1);
+              void onRefreshContext();
             }}
             style={styles.primaryButton}
           >
@@ -1266,6 +1285,10 @@ export function CareHandoffScreen({
     );
   }
 
+  const pending = offlineCare.operations.filter((item) => item.input.babyId === dashboard.baby.id);
+  const rejectedCount = pending.filter((item) => item.rejected).length;
+  const pendingCount = pending.length - rejectedCount;
+
   return (
     <SafeAreaView edges={appScreenSafeAreaEdges} style={styles.safeArea}>
       <ScrollView
@@ -1279,8 +1302,16 @@ export function CareHandoffScreen({
       >
         <View style={styles.content}>
           {topContent}
+          {pending.length > 0 || loadError ? (
+            <View accessibilityLiveRegion="polite" style={styles.setupCard}>
+              {loadError ? <Text style={styles.setupText}>No pudimos actualizar el relevo. Se muestran los últimos datos disponibles.</Text> : null}
+              {pendingCount > 0 ? <Text style={styles.setupText}>{pendingCount === 1 ? '1 cuidado guardado en este dispositivo' : `${pendingCount} cuidados guardados en este dispositivo`}. Se compartirán al recuperar la conexión.</Text> : null}
+              {rejectedCount > 0 ? <Text style={styles.setupText}>{rejectedCount === 1 ? '1 cuidado no se pudo compartir' : `${rejectedCount} cuidados no se pudieron compartir`}. Siguen guardados en este dispositivo.</Text> : null}
+            </View>
+          ) : null}
           <DashboardContent
             dashboard={dashboard}
+            connection={loadError ? 'cached' : 'live'}
             feedingSummary={feedingSummary}
             isRefreshing={isRefreshing}
             now={now}
@@ -1337,6 +1368,8 @@ export function CareHandoffScreen({
         visible={isQuickActionPickerOpen}
       />
       <CareActionSheet
+        enqueueCare={offlineCare.enqueue}
+        connection={loadError ? 'cached' : 'live'}
         action={action}
         babyId={dashboard.baby.id}
         key={`${dashboard.baby.id}:${action ?? 'closed'}`}

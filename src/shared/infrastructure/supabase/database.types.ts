@@ -801,6 +801,17 @@ export type Database = {
       };
     };
     Functions: {
+      sync_offline_care: {
+        Args: {
+          target_actor_id: string;
+          target_baby_id: string;
+          target_kind: string;
+          target_occurred_at: string;
+          target_operation_id: string;
+          target_payload: Json;
+        };
+        Returns: string | null;
+      };
       record_care_and_finish_sleep: {
         Args: {
           target_amount_milliliters?: number | null;

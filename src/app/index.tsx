@@ -47,6 +47,7 @@ import { exportCareHistoryFile } from '@/features/care/infrastructure/care-histo
 import { exportCareReportFile } from '@/features/care/infrastructure/care-report-file';
 import { supabaseCareRepository } from '@/features/care/infrastructure/supabase-care-repository';
 import { CareHandoffScreen } from '@/features/care/presentation/care-handoff-screen';
+import { useOfflineCare } from '@/features/care/presentation/use-offline-care';
 import { supabaseContractionRepository } from '@/features/contractions/infrastructure/supabase-contraction-repository';
 import { useFeedingVolumePreference } from '@/features/care/presentation/feeding-volume-preference-provider';
 import {
@@ -211,6 +212,7 @@ function AuthenticatedApp({
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [section, setSection] = useState<AppSection>(initialSection);
+  const offlineCare = useOfflineCare(user.id);
   const [pendingCareAction, setPendingCareAction] = useState(() =>
     initialCareAction
       ? createCareWidgetActionRequest(initialCareAction)
@@ -239,6 +241,7 @@ function AuthenticatedApp({
     supabaseFamilyBabyContextRepository,
     user.id,
     initialBabyId,
+    'relevo',
   );
   const refreshFamilyBabyContext = context.refresh;
   const contextActiveBaby = context.activeBaby;
@@ -459,7 +462,7 @@ function AuthenticatedApp({
   }
 
   const activeFamily = context.activeFamily;
-  const activeSection = resolveAccessibleAppSection(
+  const activeSection = context.fromDevice ? 'handoff' : resolveAccessibleAppSection(
     section,
     activeBabyLifeStage,
   );
@@ -612,6 +615,8 @@ function AuthenticatedApp({
   if (activeSection === 'handoff') {
     return renderAppScreen(
       <CareHandoffScreen
+        offlineCare={offlineCare}
+        onRefreshContext={refreshFamilyBabyContext}
         babyId={context.activeBaby?.id}
         floatingActionBottomOffset={compactNavigation ? spacing.md : spacing.xl}
         canCreateBaby={canManageBabies}
