@@ -10,6 +10,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
+import { useWebModalPresence } from '@/shared/presentation/use-web-modal-presence';
 
 type ConfirmationTone = 'danger' | 'primary';
 
@@ -28,6 +29,7 @@ interface ConfirmationModalProps {
   title: string;
   tone?: ConfirmationTone;
   visible: boolean;
+  webTransition?: 'update-dialog';
 }
 
 export function ConfirmationModal({
@@ -45,22 +47,27 @@ export function ConfirmationModal({
   title,
   tone = 'primary',
   visible,
+  webTransition,
 }: ConfirmationModalProps) {
+  const { animateOnWeb, mounted } = useWebModalPresence(visible, webTransition === 'update-dialog');
   const close = () => {
-    if (!isPending) {
+    if (visible && !isPending) {
       onCancel();
     }
   };
 
   return (
     <Modal
-      animationType="fade"
+      animationType={animateOnWeb ? 'none' : 'fade'}
       onRequestClose={close}
       statusBarTranslucent
       transparent
-      visible={visible}
+      visible={mounted}
     >
-      <SafeAreaView style={styles.root}>
+      <SafeAreaView
+        nativeID={animateOnWeb ? (visible ? 'niduna-update-open' : 'niduna-update-closing') : undefined}
+        style={styles.root}
+      >
         <Pressable
           accessibilityLabel="Cancelar"
           accessibilityRole="button"
@@ -71,6 +78,7 @@ export function ConfirmationModal({
         <View
           accessibilityLabel={accessibilityLabel ?? title}
           accessibilityViewIsModal
+          nativeID={animateOnWeb ? 'niduna-update-dialog' : undefined}
           style={styles.card}
         >
           <View style={styles.heading}>
@@ -128,7 +136,7 @@ export function ConfirmationModal({
             ) : null}
             <Pressable
               accessibilityRole="button"
-              disabled={isPending}
+              disabled={isPending || !visible}
               onPress={onConfirm}
               style={({ pressed }) => [
                 styles.button,
