@@ -7,6 +7,10 @@ versión correspondiente.
 
 ## Unreleased
 
+- Muestra sugerencias de texto solo después de introducir al menos dos caracteres y evita actualizar el estado de carga de forma síncrona desde un efecto.
+- Oculta el panel de sugerencias cuando no hay coincidencias.
+- Añade sugerencias de texto reutilizables para las notas de cuidados y los conceptos de gastos.
+- Añade a las notificaciones de cuidados detalles seguros de alimentación, pañal e inicio del sueño sin exponer notas privadas.
 - Actualiza la aplicación a Expo SDK 58 y alinea sus dependencias nativas con React Native 0.88.
 - Automatiza la creación de una preview Android en EAS después de integrar una pull request en `master`.
 - Limita el filtro de administraciones a medicamentos y vacunas con registros en el periodo seleccionado y corrige su terminología.
@@ -22,6 +26,7 @@ versión correspondiente.
 * separa correctamente las superficies del sistema en la PWA: la zona superior sigue el fondo de la pantalla y la inferior prolonga la navegación
 * usa la versión desplegada como única fuente de actualización web, evita pedir reinstalar una PWA nueva y coordina el color de las barras del sistema, la navegación y el panel de cuenta en iPhone y Android
 * respeta el área segura de iPhone en la PWA instalada, permite actualizarla sin cerrarla, ajusta la posición responsive del acceso flotante y mantiene los recursos familiares en solo lectura para el rol de consulta
+* distingue los permisos de notificaciones rechazados y bloqueados, ofrece una recuperación accionable y documenta su activación e instalación PWA por navegador
 * entrega la configuración privada de Firebase a las builds Android mediante una variable de archivo segura de EAS
 * limita la publicación y notificación de nuevas APK a los cambios de versión y mantiene las builds manuales como pruebas internas por defecto
 * corrige el paso de argumentos no interactivos al comando EAS de la build Android preview
@@ -68,6 +73,33 @@ versión correspondiente.
 * protege los datos del widget al cerrar sesión o perder acceso a un bebé
 * abre los accesos del widget en el bebé correcto y evita cargas duplicadas en Relevo
 * distribuye las tres tarjetas del widget de forma homogénea en todo el ancho disponible
+
+## [1.19.0](https://github.com/alejandrobolano/niduna/compare/niduna-v1.18.0...niduna-v1.19.0) (2026-11-17)
+
+
+### Nuevas funciones
+
+* add reusable text suggestions for care notes and expense concepts ([5cbb638](https://github.com/alejandrobolano/niduna/commit/5cbb638a9a1cafa502622f2caba21a4198859cb1))
+* enhance text suggestions logic to require minimum input length and improve loading state management ([499f9bf](https://github.com/alejandrobolano/niduna/commit/499f9bf18c75281bb34f5cbb78ef17a1b041ea06))
+* implement autocomplete suggestions for care notes and expense c… ([d86bc6d](https://github.com/alejandrobolano/niduna/commit/d86bc6d180b94c18d1affd7b02cc88513e0861b3))
+* implement autocomplete suggestions for care notes and expense concepts ([2c1f28a](https://github.com/alejandrobolano/niduna/commit/2c1f28a5ada8648115251d19bcdc119c36093065))
+
+
+### Correcciones
+
+* update autocomplete suggestions handling and improve type definitions ([c7639c4](https://github.com/alejandrobolano/niduna/commit/c7639c41766a87c4b6d319c8c8a55f87e1f0b60b))
+
+## [1.18.0](https://github.com/alejandrobolano/niduna/compare/niduna-v1.17.2...niduna-v1.18.0) (2026-11-17)
+
+
+### Nuevas funciones
+
+* add care details to notifications ([9902159](https://github.com/alejandrobolano/niduna/commit/9902159870b08f22f6f33947b5dfbdf4ad069a9b))
+
+
+### Correcciones
+
+* recover notification permissions ([35fee0f](https://github.com/alejandrobolano/niduna/commit/35fee0fd9fd1e4e075ebe2cdf72ddaf0b6dc6b90))
 
 ## [1.17.2](https://github.com/alejandrobolano/niduna/compare/niduna-v1.17.1...niduna-v1.17.2) (2026-10-31)
 
