@@ -76,6 +76,14 @@ versión correspondiente.
 * abre los accesos del widget en el bebé correcto y evita cargas duplicadas en Relevo
 * distribuye las tres tarjetas del widget de forma homogénea en todo el ancho disponible
 
+## [1.19.1](https://github.com/alejandrobolano/niduna/compare/niduna-v1.19.0...niduna-v1.19.1) (2026-12-11)
+
+
+### Correcciones
+
+* enforce reader permissions and iOS safe areas ([00de7e6](https://github.com/alejandrobolano/niduna/commit/00de7e69e87ffb63a0f140ca9bae73ac65b06e0f))
+* refine web overlay transitions ([3c3eb3f](https://github.com/alejandrobolano/niduna/commit/3c3eb3f3e15a2901b7adf2b57a5b39cd9b1e3f8b))
+
 ## [1.19.0](https://github.com/alejandrobolano/niduna/compare/niduna-v1.18.0...niduna-v1.19.0) (2026-11-17)
 
 
