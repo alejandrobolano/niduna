@@ -7,6 +7,7 @@ if (!process.argv[2]) throw new Error('Provide the path to the PGlite package di
 const { PGlite } = await import(pathToFileURL(resolve(process.argv[2], 'dist/index.js')).href);
 const db = new PGlite();
 const migration = await readFile(new URL('../../supabase/migrations/20261217205525_scope_mcp_feeding_access.sql', import.meta.url), 'utf8');
+const consentFix = await readFile(new URL('../../supabase/migrations/20261217215742_fix_mcp_first_consent.sql', import.meta.url), 'utf8');
 
 const userA = '00000000-0000-4000-8000-000000000001';
 const userB = '00000000-0000-4000-8000-000000000002';
@@ -59,6 +60,7 @@ try {
       ('${babyB}', 'feeding', '2025-01-21 16:43Z', null);
   `);
   await db.exec(migration);
+  await db.exec(consentFix);
   await db.query('insert into private.mcp_feeding_pilot_users values ($1,$2,$3)', [userA, familyA, babyA]);
 
   const asUser = async (id) => {
@@ -74,9 +76,9 @@ try {
   await db.exec('set role anon');
   await assert.rejects(() => read(userA, 'chatgpt'), { code: '42501' });
   await asUser(userA);
-  const connectionA = await create(familyA, babyA, 'chatgpt');
-  const connectionAMuse = await create(familyA, babyA, 'muse');
   await db.query("select issue_mcp_feeding_code($1,$2,'chatgpt','code-a','client-a','https://fixture.invalid','challenge-a')", [familyA, babyA]);
+  const connectionA = (await db.query("select id from list_mcp_feeding_connections($1) where provider='chatgpt'", [babyA])).rows[0].id;
+  const connectionAMuse = await create(familyA, babyA, 'muse');
   await assert.rejects(() => db.query(
     "select issue_mcp_feeding_code($1,$2,'chatgpt','wrong-baby','client-a','https://fixture.invalid','challenge-a')", [familyA, babyEmpty],
   ), { code: '42501' });
