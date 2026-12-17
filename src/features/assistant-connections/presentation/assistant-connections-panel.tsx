@@ -6,13 +6,24 @@ import type { FamilyBabyGroup, FamilyBabySummary } from '@/features/family/domai
 import { supabase } from '@/shared/infrastructure/supabase/client';
 import { createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
 
-export const assistantConsentEnabled = process.env.EXPO_PUBLIC_NIDUNA_MCP_ENABLED === 'true';
 const configuredIssuer = process.env.EXPO_PUBLIC_NIDUNA_MCP_ISSUER?.replace(/\/$/, '');
+export const assistantConsentEnabled =
+  process.env.EXPO_PUBLIC_NIDUNA_MCP_ENABLED === 'true' && Boolean(configuredIssuer?.startsWith('https://'));
+export const assistantPreviewVisible = process.env.EXPO_PUBLIC_WEB_ENV === 'development';
 const providerLabels = { chatgpt: 'ChatGPT', muse: 'Muse' };
 const providerSetup = { chatgpt: 'https://chatgpt.com/plugins', muse: 'https://muse.ai/' };
 
 function providerLabel(key: string) {
   return key === 'chatgpt' || key === 'muse' ? providerLabels[key] : undefined;
+}
+
+export function AssistantConnectionsUnavailable() {
+  return (
+    <View style={styles.panel}>
+      <Text style={styles.title}>Asistentes conectados</Text>
+      <Text style={styles.copy}>El piloto de ChatGPT y Muse aún no está disponible en este entorno. No se ha compartido ningún dato.</Text>
+    </View>
+  );
 }
 
 export function AssistantConnectionsPanel({ family, baby }: { family: FamilyBabyGroup; baby: FamilyBabySummary }) {

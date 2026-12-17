@@ -27,7 +27,12 @@ import { requestGuidedOnboardingReplay } from '@/features/onboarding/infrastruct
 import { PwaInstallPanel } from '@/features/pwa/presentation/pwa-install-panel';
 import { createThemedStyleSheet, spacing } from '@/shared/presentation/theme';
 import { ThemePreferenceControl } from '@/shared/presentation/theme-preference-control';
-import { assistantConsentEnabled, AssistantConnectionsPanel } from '@/features/assistant-connections/presentation/assistant-connections-panel';
+import {
+  assistantConsentEnabled,
+  assistantPreviewVisible,
+  AssistantConnectionsPanel,
+  AssistantConnectionsUnavailable,
+} from '@/features/assistant-connections/presentation/assistant-connections-panel';
 
 export default function SettingsRoute() {
   const { session, status } = useAuth();
@@ -141,7 +146,7 @@ function AuthenticatedSettings({
           />
           {assistantConsentEnabled && activeFamily && context.activeBaby?.lifeStage === 'born' ? (
             <AssistantConnectionsPanel key={`${userId}:${context.activeBaby.id}`} family={activeFamily} baby={context.activeBaby} />
-          ) : null}
+          ) : assistantPreviewVisible ? <AssistantConnectionsUnavailable /> : null}
         </View>
       }
       deviceContent={deviceContent}
