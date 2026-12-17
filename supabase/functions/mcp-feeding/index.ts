@@ -7,6 +7,9 @@ const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const versions = ['2025-11-25', '2025-06-18', '2025-03-26'];
 const encoder = new TextEncoder();
 const noCache = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' };
+const chatgptClient = 'https://chatgpt.com/oauth/client.json';
+const chatgptRedirect = 'https://chatgpt.com/connector_platform_oauth_redirect';
+const museRedirects = ['https://agent.meta.ai/api/hatch/oauth/callback', 'https://muse.ai/api/hatch/oauth/callback'];
 
 function json(value: unknown, status = 200, headers: HeadersInit = {}) {
   return Response.json(value, { status, headers: { ...noCache, ...headers } });
@@ -28,7 +31,6 @@ function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
-// Each registered client has one exact HTTPS callback, configured out of band.
 function clients() {
   return (['chatgpt', 'muse'] as const).flatMap((provider) => {
     const prefix = `NIDUNA_MCP_${provider.toUpperCase()}`;
@@ -55,9 +57,13 @@ Deno.serve(async (request) => {
     Vary: 'Origin',
   } : undefined;
   if (request.method === 'OPTIONS' && cors) return new Response(null, { status: 204, headers: cors });
-  const resource = `${issuer}/mcp`;
-  const resourceMetadata = `${issuer}/.well-known/oauth-protected-resource/mcp`;
-  const configured = clients();
+  const resource = issuer;
+  const resourceMetadata = `${new URL(issuer).origin}/.well-known/oauth-protected-resource/mcp`;
+  const configured = [
+    { provider: 'chatgpt', id: chatgptClient, redirect: chatgptRedirect },
+    ...museRedirects.map((redirect, index) => ({ provider: 'muse', id: `niduna-muse-preview-${index}`, redirect })),
+    ...clients(),
+  ];
   const unavailable = () => json({ error: 'unavailable' }, 503, cors);
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
   const userKey = Deno.env.get('SUPABASE_ANON_KEY');
@@ -72,6 +78,7 @@ Deno.serve(async (request) => {
     if (route === '/.well-known/oauth-authorization-server') {
       return json({
         issuer, authorization_endpoint: `${issuer}/authorize`, token_endpoint: `${issuer}/token`,
+        registration_endpoint: `${issuer}/register`, client_id_metadata_document_supported: true,
         scopes_supported: [scope], response_types_supported: ['code'],
         grant_types_supported: ['authorization_code'], code_challenge_methods_supported: ['S256'],
         token_endpoint_auth_methods_supported: ['none'], authorization_response_iss_parameter_supported: true,
@@ -99,6 +106,22 @@ Deno.serve(async (request) => {
   }
   const raw = await request.text();
   if (raw.length > 8192) return json({ error: 'invalid_request' }, 413, cors);
+
+  if (route === '/register') {
+    let b: unknown;
+    try { b = JSON.parse(raw); } catch { return json({ error: 'invalid_client_metadata' }, 400); }
+    if (!record(b) || !Array.isArray(b.redirect_uris) || !b.redirect_uris.length ||
+        !b.redirect_uris.every((uri) => museRedirects.includes(uri)) ||
+        (b.token_endpoint_auth_method !== undefined && b.token_endpoint_auth_method !== 'none')) {
+      return json({ error: 'invalid_client_metadata' }, 400);
+    }
+    const redirect = b.redirect_uris[0];
+    return json({
+      client_id: `niduna-muse-preview-${museRedirects.indexOf(redirect)}`, redirect_uris: [redirect],
+      token_endpoint_auth_method: 'none', grant_types: ['authorization_code'], response_types: ['code'],
+      scope,
+    }, 201);
+  }
 
   if (route === '/approve') {
     const bearer = request.headers.get('Authorization');
