@@ -801,6 +801,14 @@ export type Database = {
       };
     };
     Functions: {
+      list_mcp_feeding_connections: {
+        Args: { target_baby_id: string };
+        Returns: { id: string; provider: string }[];
+      };
+      revoke_mcp_feeding_connection: {
+        Args: { target_connection_id: string };
+        Returns: undefined;
+      };
       record_care_and_finish_sleep: {
         Args: {
           target_amount_milliliters?: number | null;

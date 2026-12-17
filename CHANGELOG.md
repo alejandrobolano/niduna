@@ -7,6 +7,10 @@ versión correspondiente.
 
 ## Unreleased
 
+- Añade un piloto interno y aislado para probar la consulta de la última toma con datos ficticios desde asistentes compatibles con MCP.
+- Prepara el control de acceso de la consulta MCP por usuario, familia y proveedor, con revocación al retirar al miembro.
+- Añade un flujo experimental de autorización y desconexión de asistentes, desactivado por defecto.
+
 - Agiliza el cierre del panel de cuenta y del aviso de actualización web, respetando la preferencia de movimiento reducido.
 
 - Muestra sugerencias de texto solo después de introducir al menos dos caracteres y evita actualizar el estado de carga de forma síncrona desde un efecto.
