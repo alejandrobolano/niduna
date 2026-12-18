@@ -1,10 +1,12 @@
-import { useLocalSearchParams } from 'expo-router';
+import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 
 import type { FamilyBabyGroup, FamilyBabySummary } from '@/features/family/domain/family-baby-context';
+import type { AssistantAuthorization } from '@/features/assistant-connections/application/assistant-authorization';
 import { supabase } from '@/shared/infrastructure/supabase/client';
-import { createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
+import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
+import { AssistantSetupGuide, type AssistantProvider } from './assistant-setup-guide';
 import { useAssistantConnectionStatus } from './use-assistant-connection-status';
 
 const configuredIssuer = process.env.EXPO_PUBLIC_NIDUNA_MCP_ISSUER?.replace(/\/$/, '');
@@ -12,28 +14,18 @@ export const assistantConsentEnabled =
   process.env.EXPO_PUBLIC_NIDUNA_MCP_ENABLED === 'true' && Boolean(configuredIssuer?.startsWith('https://'));
 export const assistantPreviewVisible = process.env.EXPO_PUBLIC_WEB_ENV === 'development';
 const providerLabels = { chatgpt: 'ChatGPT', muse: 'Muse' };
-const providerSetup = { chatgpt: 'https://chatgpt.com/plugins', muse: 'https://muse.ai/' };
 
-function providerLabel(key: string) {
-  return key === 'chatgpt' || key === 'muse' ? providerLabels[key] : undefined;
-}
-
-export function AssistantConnectionsUnavailable() {
-  return (
-    <View style={styles.panel}>
-      <Text style={styles.title}>Asistentes</Text>
-      <Text style={styles.copy}>El piloto de ChatGPT y Muse aún no está disponible en este entorno. No se ha compartido ningún dato.</Text>
-    </View>
-  );
-}
-
-export function AssistantConnectionsPanel({ family, baby }: { family: FamilyBabyGroup; baby: FamilyBabySummary }) {
-  const { provider, client_id, redirect_uri, code_challenge, state, scope } = useLocalSearchParams();
-  const providerName = typeof provider === 'string' ? providerLabel(provider) : undefined;
-  const authorizingHistory = scope === 'care:history';
+export function AssistantConnectionsPanel({ family, baby, authorization }: {
+  family: FamilyBabyGroup;
+  baby: FamilyBabySummary;
+  authorization?: AssistantAuthorization;
+}) {
+  const providerName = authorization && providerLabels[authorization.provider];
+  const authorizingHistory = authorization?.scope === 'care:history';
   const { snapshot, refresh } = useAssistantConnectionStatus(baby.id);
   const [message, setMessage] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [openGuide, setOpenGuide] = useState<AssistantProvider>();
   const inFlight = useRef(false);
 
   async function run(action: () => Promise<void>) {
@@ -47,9 +39,8 @@ export function AssistantConnectionsPanel({ family, baby }: { family: FamilyBaby
   }
 
   async function approve() {
-    if (!configuredIssuer?.startsWith('https://') || !providerName ||
-        typeof client_id !== 'string' || typeof redirect_uri !== 'string' ||
-        typeof code_challenge !== 'string' || typeof state !== 'string') return;
+    if (!configuredIssuer?.startsWith('https://') || !authorization) return;
+    const { provider, client_id, redirect_uri, code_challenge, state, scope } = authorization;
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) throw new Error('No session');
     const result = await fetch(`${configuredIssuer}/approve`, {
@@ -75,12 +66,13 @@ export function AssistantConnectionsPanel({ family, baby }: { family: FamilyBaby
 
   return (
     <View style={styles.panel}>
-      <Text style={styles.title}>Asistentes</Text>
-      <Text style={styles.copy}>Familia: {family.name} · Bebé: {baby.name}</Text>
-      <Text style={styles.copy}>
-        La conexión solo da acceso al perfil indicado arriba. Desconectarla impide nuevas consultas,
-        pero no borra respuestas guardadas en el chat.
-      </Text>
+      <View style={styles.profile}>
+        <Text style={styles.title}>{baby.name}</Text>
+        <Text style={styles.copy}>Familia: {family.name}</Text>
+        <Text style={styles.copy}>
+          Solo se comparte este perfil, incluso si hay más bebés en tu familia. Para vincular otro, selecciónalo primero en Relevo.
+        </Text>
+      </View>
       {providerName ? (
         <>
           <Text style={styles.copy}>
@@ -88,40 +80,44 @@ export function AssistantConnectionsPanel({ family, baby }: { family: FamilyBaby
               ? `${providerName} podrá consultar fechas y horas de tomas, pañales y sueño, la cantidad registrada de una toma y el ritmo estimado que ves en Relevo. No recibirá nombres ni notas. Autoriza solo si quieres compartir estos datos.`
               : `${providerName} solo podrá consultar la fecha y hora de la última toma. Autoriza solo si quieres compartir ese dato.`}
           </Text>
-          <Pressable accessibilityRole="button" disabled={busy} onPress={() => void run(approve)} style={styles.action}>
-            <Text style={styles.actionText}>Autorizar a {providerName}</Text>
+          <Pressable accessibilityRole="button" accessibilityState={{ busy }} disabled={busy} onPress={() => void run(approve)} style={styles.action}>
+            <Text style={styles.actionText}>{busy ? 'Autorizando…' : `Autorizar a ${providerName}`}</Text>
           </Pressable>
         </>
       ) : (
         <Text style={styles.copy}>
-          Empieza en tu asistente. Volverás a Niduna para autorizar el acceso.
-          Si ya lo vinculaste solo para consultar la última toma, vuelve a conectarlo para autorizar el historial.
+          Elige un asistente para ver cómo conectarlo. Si ya lo vinculaste solo para la última toma, vuelve a conectarlo para autorizar el historial.
         </Text>
       )}
-      {snapshot.kind === 'loading' ? <Text style={styles.copy}>Comprobando conexiones…</Text> : null}
-      {snapshot.kind === 'error' ? (
+      {!authorization && snapshot.kind === 'loading' ? <Text style={styles.copy}>Comprobando conexiones…</Text> : null}
+      {!authorization && snapshot.kind === 'error' ? (
         <Pressable accessibilityRole="button" onPress={refresh} style={styles.action}>
           <Text style={styles.actionText}>No pudimos comprobar las conexiones. Reintentar</Text>
         </Pressable>
       ) : null}
-      {snapshot.kind === 'ready' ? (['chatgpt', 'muse'] as const).map((key) => {
-        const connection = snapshot.connections.find((item) => item.provider === key);
+      {!authorization ? (['chatgpt', 'muse'] as const).map((key) => {
+        const connection = snapshot.kind === 'ready' ? snapshot.connections.find((item) => item.provider === key) : undefined;
         const status = connection?.status;
         const label = providerLabels[key];
+        const expanded = openGuide === key;
+        const Chevron = expanded ? ChevronUp : ChevronDown;
         return (
           <View key={key} style={styles.provider}>
-            <Text style={styles.title}>{label}</Text>
-            <Text style={styles.copy} accessibilityLiveRegion="polite">
-              {status === 'connected' ? 'Conectado a Niduna' : status === 'pending' ? 'Autorización pendiente' : 'No conectado'}
-            </Text>
-            <View style={styles.actions}>
-              {status !== 'connected' && !providerName ? (
-                <Pressable accessibilityRole="link" disabled={busy} style={styles.action}
-                  onPress={() => void run(() => Linking.openURL(providerSetup[key]))}>
-                  <Text style={styles.actionText}>Abrir {label}</Text>
-                </Pressable>
-              ) : null}
-              {connection ? (
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
+              accessibilityLabel={`Instrucciones para conectar ${label}`}
+              onPress={() => setOpenGuide(expanded ? undefined : key)}
+              style={styles.providerHeading}>
+              <View style={styles.providerCopy}>
+                <Text style={styles.title}>{label}</Text>
+                {snapshot.kind === 'ready' ? <Text style={styles.copy} accessibilityLiveRegion="polite">
+                  {status === 'connected' ? 'Conectado a Niduna' : status === 'pending' ? 'Autorización pendiente' : 'No conectado'}
+                </Text> : null}
+              </View>
+              <Chevron size={20} color={colors.primaryPressed} />
+            </Pressable>
+            {expanded && configuredIssuer ? <AssistantSetupGuide provider={key} issuer={configuredIssuer} /> : null}
+            {connection ? (
+              <View style={styles.actions}>
                 <Pressable accessibilityRole="button" disabled={busy} style={styles.action}
                   onPress={() => void run(async () => {
                     const { error } = await supabase.rpc('revoke_mcp_feeding_connection', { target_connection_id: connection.id });
@@ -131,22 +127,29 @@ export function AssistantConnectionsPanel({ family, baby }: { family: FamilyBaby
                   })}>
                   <Text style={styles.actionText}>{status === 'connected' ? 'Desconectar' : 'Retirar permiso'} {label}</Text>
                 </Pressable>
-              ) : null}
-            </View>
+              </View>
+            ) : null}
           </View>
         );
       }) : null}
+      {!authorization ? <Text style={styles.copy}>
+        Para comprobar la conexión, abre un chat nuevo y pregunta: «Consulta en Niduna la última toma registrada».
+      </Text> : null}
+      <Text style={styles.copy}>Desconectar impide nuevas consultas, pero no borra las respuestas guardadas en el chat.</Text>
       {message ? <Text accessibilityLiveRegion="polite" style={styles.copy}>{message}</Text> : null}
     </View>
   );
 }
 
 const styles = createThemedStyleSheet((colors) => ({
-  panel: { gap: spacing.sm },
-  provider: { gap: spacing.xs, paddingVertical: spacing.sm },
+  panel: { gap: spacing.lg },
+  profile: { gap: spacing.xs, borderRadius: radius.md, backgroundColor: colors.aquaSoft, padding: spacing.md },
+  provider: { gap: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: spacing.sm },
+  providerHeading: { minHeight: 48, alignItems: 'center', flexDirection: 'row', gap: spacing.sm, justifyContent: 'space-between' },
+  providerCopy: { flex: 1, minWidth: 0 },
   title: { color: colors.text, fontSize: 16, fontWeight: '800' },
   copy: { color: colors.textMuted, fontSize: 14, lineHeight: 20 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  action: { alignSelf: 'flex-start', borderColor: colors.border, borderRadius: radius.pill, borderWidth: 1, padding: spacing.md },
+  action: { alignSelf: 'flex-start', borderColor: colors.border, borderRadius: radius.pill, borderWidth: 1, justifyContent: 'center', minHeight: 44, padding: spacing.md },
   actionText: { color: colors.primaryPressed, fontWeight: '700' },
 }));

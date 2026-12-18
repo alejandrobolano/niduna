@@ -63,6 +63,16 @@ short-lived opaque bearer tokens for pre-registered public OAuth clients.
 It binds the token to the grant server-side; the tool accepts no arguments.
 The application session is used only for the consent request to Niduna.
 
+The OAuth return URL remains `/settings`; the signed-in web app forwards valid
+authorization parameters to `/assistants`. The latter shows provider-specific
+setup, the selected baby and family, and the approval or disconnection controls.
+
+Multi-baby selection is a separate permission change. A future connection may
+list only explicitly approved profiles, using a consented display label and an
+opaque identifier. Require an explicit selection when several matches are
+available, and reject identifiers outside the grant before querying care data.
+Do not disclose other members' identities or roles to resolve a baby's identity.
+
 ### Staging checklist
 
 - Dev and production share Supabase. History mode is enabled only with the exact dev issuer and consent URLs. Existing legacy grants stay limited to the last feeding; reconnect explicitly to consent to history. Prefer fictional profiles for smoke tests.

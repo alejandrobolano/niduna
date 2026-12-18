@@ -7,6 +7,8 @@ versión correspondiente.
 
 ## Unreleased
 
+- Añade una página de asistentes con instrucciones separadas y valores para copiar al conectar ChatGPT o Muse.
+
 - En el piloto de dev, cada familia puede vincular el historial de tomas, pañales y sueño de un perfil concreto, junto con la misma estimación de próxima toma que muestra Relevo.
 
 - Añade un piloto interno y aislado para probar la consulta de la última toma con datos ficticios desde asistentes compatibles con MCP.

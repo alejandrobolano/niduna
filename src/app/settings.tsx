@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { Platform, View } from 'react-native';
 
@@ -30,13 +30,14 @@ import { ThemePreferenceControl } from '@/shared/presentation/theme-preference-c
 import {
   assistantConsentEnabled,
   assistantPreviewVisible,
-  AssistantConnectionsPanel,
-  AssistantConnectionsUnavailable,
 } from '@/features/assistant-connections/presentation/assistant-connections-panel';
+import { readAssistantAuthorization } from '@/features/assistant-connections/application/assistant-authorization';
+import { AssistantSettingsAction } from '@/features/assistant-connections/presentation/assistant-settings-action';
 
 export default function SettingsRoute() {
   const { session, status } = useAuth();
   const router = useRouter();
+  const params = useLocalSearchParams();
   const goBack = useCallback(() => {
     if (router.canGoBack()) {
       router.back();
@@ -53,11 +54,14 @@ export default function SettingsRoute() {
   if (!session) {
     return <AuthScreen />;
   }
+  const authorization = assistantConsentEnabled ? readAssistantAuthorization(params) : undefined;
+  if (authorization) return <Redirect href={{ pathname: './assistants', params: authorization }} />;
 
   return (
     <AuthenticatedSettings
       email={session.user.email}
       onBack={goBack}
+      onOpenAssistants={() => router.push('./assistants')}
       onOpenHelp={() => router.push('/help')}
       onOpenNotificationHelp={() =>
         router.push({ pathname: '/help', params: { guide: 'notifications' } })
@@ -74,6 +78,7 @@ export default function SettingsRoute() {
 function AuthenticatedSettings({
   email,
   onBack,
+  onOpenAssistants,
   onOpenHelp,
   onOpenNotificationHelp,
   onReplayOnboarding,
@@ -81,6 +86,7 @@ function AuthenticatedSettings({
 }: {
   email: string;
   onBack: () => void;
+  onOpenAssistants: () => void;
   onOpenHelp: () => void;
   onOpenNotificationHelp: () => void;
   onReplayOnboarding: () => void;
@@ -144,9 +150,7 @@ function AuthenticatedSettings({
             repository={supabaseDataExportRepository}
             scope={{ type: 'personal' }}
           />
-          {assistantConsentEnabled && activeFamily && context.activeBaby?.lifeStage === 'born' ? (
-            <AssistantConnectionsPanel key={`${userId}:${context.activeBaby.id}`} family={activeFamily} baby={context.activeBaby} />
-          ) : assistantPreviewVisible ? <AssistantConnectionsUnavailable /> : null}
+          {assistantPreviewVisible || assistantConsentEnabled ? <AssistantSettingsAction onPress={onOpenAssistants} /> : null}
         </View>
       }
       deviceContent={deviceContent}
