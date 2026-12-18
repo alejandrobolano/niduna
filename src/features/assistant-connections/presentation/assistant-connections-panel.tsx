@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 
 import type { FamilyBabyGroup, FamilyBabySummary } from '@/features/family/domain/family-baby-context';
@@ -26,16 +26,14 @@ export function AssistantConnectionsPanel({ family, baby, authorization }: {
   const [message, setMessage] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [openGuide, setOpenGuide] = useState<AssistantProvider>();
-  const inFlight = useRef(false);
 
   async function run(action: () => Promise<void>) {
-    if (inFlight.current) return;
-    inFlight.current = true;
+    if (busy) return;
     setBusy(true);
     setMessage(undefined);
     try { await action(); }
     catch { setMessage('No pudimos completar la acción. Comprueba el acceso y vuelve a intentarlo.'); }
-    finally { inFlight.current = false; setBusy(false); }
+    finally { setBusy(false); }
   }
 
   async function approve() {
