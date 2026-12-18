@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { Platform, View } from 'react-native';
 
@@ -27,10 +27,17 @@ import { requestGuidedOnboardingReplay } from '@/features/onboarding/infrastruct
 import { PwaInstallPanel } from '@/features/pwa/presentation/pwa-install-panel';
 import { createThemedStyleSheet, spacing } from '@/shared/presentation/theme';
 import { ThemePreferenceControl } from '@/shared/presentation/theme-preference-control';
+import {
+  assistantConsentEnabled,
+  assistantPreviewVisible,
+} from '@/features/assistant-connections/presentation/assistant-connections-panel';
+import { readAssistantAuthorization } from '@/features/assistant-connections/application/assistant-authorization';
+import { AssistantSettingsAction } from '@/features/assistant-connections/presentation/assistant-settings-action';
 
 export default function SettingsRoute() {
   const { session, status } = useAuth();
   const router = useRouter();
+  const params = useLocalSearchParams();
   const goBack = useCallback(() => {
     if (router.canGoBack()) {
       router.back();
@@ -47,11 +54,14 @@ export default function SettingsRoute() {
   if (!session) {
     return <AuthScreen />;
   }
+  const authorization = assistantConsentEnabled ? readAssistantAuthorization(params) : undefined;
+  if (authorization) return <Redirect href={{ pathname: './assistants', params: authorization }} />;
 
   return (
     <AuthenticatedSettings
       email={session.user.email}
       onBack={goBack}
+      onOpenAssistants={() => router.push('./assistants')}
       onOpenHelp={() => router.push('/help')}
       onOpenNotificationHelp={() =>
         router.push({ pathname: '/help', params: { guide: 'notifications' } })
@@ -68,6 +78,7 @@ export default function SettingsRoute() {
 function AuthenticatedSettings({
   email,
   onBack,
+  onOpenAssistants,
   onOpenHelp,
   onOpenNotificationHelp,
   onReplayOnboarding,
@@ -75,6 +86,7 @@ function AuthenticatedSettings({
 }: {
   email: string;
   onBack: () => void;
+  onOpenAssistants: () => void;
   onOpenHelp: () => void;
   onOpenNotificationHelp: () => void;
   onReplayOnboarding: () => void;
@@ -131,12 +143,15 @@ function AuthenticatedSettings({
         />
       }
       dataContent={
-        <DataExportAction
-          description="Perfil, preferencias y aportaciones realizadas por ti, incluidos tus contactos y documentos."
-          label="Descargar mis datos"
-          repository={supabaseDataExportRepository}
-          scope={{ type: 'personal' }}
-        />
+        <View style={styles.deviceContent}>
+          <DataExportAction
+            description="Perfil, preferencias y aportaciones realizadas por ti, incluidos tus contactos y documentos."
+            label="Descargar mis datos"
+            repository={supabaseDataExportRepository}
+            scope={{ type: 'personal' }}
+          />
+          {assistantPreviewVisible || assistantConsentEnabled ? <AssistantSettingsAction onPress={onOpenAssistants} /> : null}
+        </View>
       }
       deviceContent={deviceContent}
       profileContent={
