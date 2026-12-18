@@ -1041,7 +1041,7 @@ export function CareHandoffScreen({
   userId,
 }: CareHandoffScreenProps) {
   const [dashboard, setDashboard] = useState<CareDashboard | null>();
-  const [feedingSummary, setFeedingSummary] = useState<DailyCareSummary['feeding']>();
+  const [feedingSummary, setFeedingSummary] = useState<{ babyId: string; feeding: DailyCareSummary['feeding'] }>();
   const [isLoading, setIsLoading] = useState(Boolean(selectedBabyId));
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -1108,7 +1108,7 @@ export function CareHandoffScreen({
         ...createCareSummaryRange('24h'),
       })
       .then((summary) => {
-        if (active) setFeedingSummary(summary.feeding);
+        if (active) setFeedingSummary({ babyId: selectedBabyId, feeding: summary.feeding });
       })
       .catch(() => {
         if (active) setFeedingSummary(undefined);
@@ -1281,7 +1281,7 @@ export function CareHandoffScreen({
           {topContent}
           <DashboardContent
             dashboard={dashboard}
-            feedingSummary={feedingSummary}
+            feedingSummary={feedingSummary?.babyId === dashboard.baby.id ? feedingSummary?.feeding : undefined}
             isRefreshing={isRefreshing}
             now={now}
             onAction={setAction}

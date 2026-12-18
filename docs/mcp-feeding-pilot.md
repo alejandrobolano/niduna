@@ -65,13 +65,14 @@ The application session is used only for the consent request to Niduna.
 
 ### Staging checklist
 
-- Dev and production share Supabase. Run the pilot with explicitly identified synthetic fixtures only. Allowlist exact user/family/baby tuples; having access to another family does not give a pilot user the right to link it.
+- Dev and production share Supabase. History mode is enabled only with the exact dev issuer and consent URLs. Existing legacy grants stay limited to the last feeding; reconnect explicitly to consent to history. Prefer fictional profiles for smoke tests.
 - In the GitHub `development` environment set `NIDUNA_MCP_DEV_ISSUER`, then set `NIDUNA_MCP_DEV_ENABLED=true` only after the backend, scoped allowlist and OAuth clients are ready. Production pushes do not enable MCP.
 
 - Keep `NIDUNA_MCP_FEEDING_ENABLED` and `EXPO_PUBLIC_NIDUNA_MCP_ENABLED` off until staging is configured; the database allowlist starts empty.
 - Configure a dedicated HTTPS issuer and forward its root, OAuth discovery paths and tool routes to the Edge Function. Gateway JWT verification must not intercept OAuth discovery or the pilot's opaque tokens; the function verifies Niduna sessions on approval and validates its own tokens on MCP requests.
 - Set `NIDUNA_MCP_ISSUER` and `EXPO_PUBLIC_NIDUNA_MCP_ISSUER` to that issuer, and `NIDUNA_MCP_CONSENT_URL` to the staging web app's `/settings`. Set `NIDUNA_MCP_CHATGPT_CLIENT_ID` / `NIDUNA_MCP_CHATGPT_REDIRECT_URI` and the corresponding `NIDUNA_MCP_MUSE_*` values to each client's exact HTTPS callback and registered ID. Confirm each client supports this public PKCE flow, the `resource` parameter, and reauthorization after expiration; this has not been tested end-to-end.
-- Apply the migration in staging first and manually allowlist the synthetic test users. Use two different families/babies and two independently linked assistant accounts; compare fresh results, revoke one connection, and verify subsequent calls are denied while the other account still works. Then verify removal and rejoin separately. Do not promote solely on the basis of the local database test.
+- On the shared project, apply the additive history migration before deploying the Edge Function and verify the consent UI is available before flipping clients to the new endpoint version. No production rows are copied or pre-authorized. The new server-only RPCs require an existing membership and a born, unarchived baby to link, and recheck both on every read. The assistant receives only event types, timestamps and recorded feeding amounts: no notes, names, account IDs or cross-profile search.
+- Use two different fictional families/babies and two independently linked assistant accounts; compare fresh results, revoke one connection, and verify subsequent calls are denied while the other account still works. Then verify removal and rejoin separately. Do not promote solely on the basis of the local database test.
 
 Verify the SQL locally with `node experiments/mcp-feeding-pilot/check-family-access.mjs <path-to-pglite-package>`.
 The isolated PostgreSQL fixture models the stock membership and read policies;

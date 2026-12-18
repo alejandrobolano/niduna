@@ -1,7 +1,21 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.110.8';
-import { createLatestFeedingResult, latestFeedingDescription } from '../_shared/mcp-feeding-result.ts';
+import {
+  careHistoryDescription, createCareHistoryResult, createFeedingRhythmResult, createLatestFeedingResult,
+  feedingRhythmDescription, latestFeedingDescription,
+} from '../_shared/mcp-feeding-result.ts';
 
-const scope = 'feeding:latest';
+const legacyScope = 'feeding:latest';
+const historyScope = 'care:history';
+const historyInputSchema = {
+  type: 'object',
+  properties: {
+    from: { type: 'string', format: 'date-time', description: 'Inicio incluido, con zona horaria.' },
+    to: { type: 'string', format: 'date-time', description: 'Fin excluido, con zona horaria.' },
+  },
+  required: ['from', 'to'],
+  additionalProperties: false,
+};
+const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const pkcePattern = /^[A-Za-z0-9_-]{43}$/;
 const verifierPattern = /^[A-Za-z0-9._~-]{43,128}$/;
 const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -32,6 +46,12 @@ function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
+function timestamp(value: unknown) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) return;
+  const milliseconds = Date.parse(value);
+  return Number.isFinite(milliseconds) ? milliseconds : undefined;
+}
+
 function clients() {
   return (['chatgpt', 'muse'] as const).flatMap((provider) => {
     const prefix = `NIDUNA_MCP_${provider.toUpperCase()}`;
@@ -46,6 +66,9 @@ Deno.serve(async (request) => {
   const consent = Deno.env.get('NIDUNA_MCP_CONSENT_URL');
   if (Deno.env.get('NIDUNA_MCP_FEEDING_ENABLED') !== 'true' || !issuer?.startsWith('https://') ||
       !consent?.startsWith('https://')) return json({ error: 'unavailable' }, 404);
+  const historyEnabled = issuer === 'https://dev.niduna.com/mcp' &&
+    consent === 'https://dev.niduna.com/settings';
+  const scope = historyEnabled ? historyScope : legacyScope;
   const url = new URL(request.url);
   const route = url.pathname.replace(/^\/(?:functions\/v1\/)?mcp-feeding(?=\/|$)/, '');
   const appOrigin = new URL(consent).origin;
@@ -71,6 +94,7 @@ Deno.serve(async (request) => {
   const serverKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if (!supabaseUrl || !userKey || !serverKey || !configured.length) return unavailable();
   const auth = { persistSession: false, autoRefreshToken: false };
+  const server = createClient(supabaseUrl, serverKey, { auth });
 
   if (request.method === 'GET') {
     if (route === '/.well-known/oauth-protected-resource/mcp') {
@@ -97,6 +121,7 @@ Deno.serve(async (request) => {
         destination.searchParams.set(name, p.get(name) ?? '');
       }
       destination.searchParams.set('provider', client.provider);
+      destination.searchParams.set('scope', scope);
       return new Response(null, { status: 302, headers: { ...noCache, Location: destination.href, 'Referrer-Policy': 'no-referrer' } });
     }
     return json({ error: 'not_found' }, route === '/mcp' ? 405 : 404);
@@ -137,14 +162,18 @@ Deno.serve(async (request) => {
         typeof b.familyId !== 'string' || !uuidPattern.test(b.familyId) ||
         typeof b.babyId !== 'string' || !uuidPattern.test(b.babyId)) return json({ error: 'invalid_request' }, 400, cors);
     const user = createClient(supabaseUrl, userKey, { auth, global: { headers: { Authorization: bearer } } });
-    const { error: authError } = await user.auth.getUser(bearer.slice(7));
-    if (authError) return json({ error: 'unauthorized' }, 401, cors);
+    const { data: identity, error: authError } = await user.auth.getUser(bearer.slice(7));
+    if (authError || !identity.user || identity.user.is_anonymous) return json({ error: 'unauthorized' }, 401, cors);
+    if (b.scope !== scope && (historyEnabled || b.scope !== undefined)) return json({ error: 'invalid_scope' }, 400, cors);
     const code = token();
-    const { error } = await user.rpc('issue_mcp_feeding_code', {
+    const args = {
       target_family_id: b.familyId, target_baby_id: b.babyId, target_provider: client.provider,
       hash: await digest(code), client: client.id, redirect: client.redirect, pkce: b.challenge,
-    });
-    if (error) return json({ error: 'cannot_connect' }, 409, cors);
+    };
+    const { data, error } = historyEnabled
+      ? await server.rpc('issue_mcp_care_history_code', { ...args, actor_id: identity.user.id })
+      : await user.rpc('issue_mcp_feeding_code', args);
+    if (error || (historyEnabled && data !== true)) return json({ error: 'cannot_connect' }, 409, cors);
     const callback = new URL(client.redirect);
     callback.searchParams.set('code', code);
     callback.searchParams.set('state', b.state);
@@ -152,7 +181,6 @@ Deno.serve(async (request) => {
     return json({ redirect: callback.href }, 200, cors);
   }
 
-  const server = createClient(supabaseUrl, serverKey, { auth });
   if (route === '/token') {
     const p = new URLSearchParams(raw);
     const client = configured.find(({ id, redirect }) => p.get('client_id') === id && p.get('redirect_uri') === redirect);
@@ -161,7 +189,7 @@ Deno.serve(async (request) => {
     if (!client || p.get('grant_type') !== 'authorization_code' || p.get('resource') !== resource ||
         !pkcePattern.test(code) || !verifierPattern.test(verifier)) return json({ error: 'invalid_grant' }, 400);
     const access = token();
-    const { data, error } = await server.rpc('exchange_mcp_feeding_code', {
+    const { data, error } = await server.rpc(historyEnabled ? 'exchange_mcp_care_history_code' : 'exchange_mcp_feeding_code', {
       code_digest: await digest(code), client: client.id, redirect: client.redirect,
       pkce: await digest(verifier), token_digest: await digest(access),
     });
@@ -175,10 +203,22 @@ Deno.serve(async (request) => {
   });
   const bearer = request.headers.get('Authorization') ?? '';
   if (!bearer.startsWith('Bearer ') || !pkcePattern.test(bearer.slice(7))) return unauthorized();
-  const { data, error } = await server.rpc('read_mcp_feeding_token', { token_digest: await digest(bearer.slice(7)) });
-  if (error) return unavailable();
-  const row: unknown = Array.isArray(data) ? data[0] : undefined;
-  if (!record(row)) return unauthorized();
+  const tokenDigest = await digest(bearer.slice(7));
+  const readHistory = (kind: string, from: string | null = null, to: string | null = null) =>
+    server.rpc('read_mcp_care_history_token', {
+      token_digest: tokenDigest, request_kind: kind, from_time: from, to_time: to,
+    }).maybeSingle();
+  const historyAccess = historyEnabled ? await readHistory('check') : undefined;
+  if (historyAccess?.error) return unavailable();
+  let legacyRow: Record<string, unknown> | undefined;
+  const hasHistory = historyAccess?.data != null;
+  if (!hasHistory) {
+    const { data, error } = await server.rpc('read_mcp_feeding_token', { token_digest: tokenDigest });
+    if (error) return unavailable();
+    const row: unknown = Array.isArray(data) ? data[0] : undefined;
+    if (!record(row)) return unauthorized();
+    legacyRow = row;
+  }
   let message: unknown;
   try { message = JSON.parse(raw); } catch { return json({ error: 'invalid_request' }, 400); }
   if (!record(message) || message.jsonrpc !== '2.0' || typeof message.method !== 'string') {
@@ -194,19 +234,58 @@ Deno.serve(async (request) => {
     return reply({
       protocolVersion: version, capabilities: { tools: {} },
       serverInfo: { name: 'niduna-feeding', version: '0.1.1' },
-      instructions: latestFeedingDescription,
+      instructions: hasHistory ? careHistoryDescription : latestFeedingDescription,
     });
   }
   if (method === 'ping') return reply({});
   if (method === 'tools/list') return reply({ tools: [{
     name: 'get_latest_feeding',
-    description: latestFeedingDescription,
+    description: hasHistory ? 'Consulta la fecha y hora de la última toma registrada en el perfil vinculado de Niduna. No predice la próxima toma.' : latestFeedingDescription,
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  }] });
+    annotations: readOnly,
+  }, ...(hasHistory ? [{
+    name: 'list_care_history',
+    description: `${careHistoryDescription} Devuelve hasta 50 registros en un intervalo de hasta 31 días; si hay más, consulta intervalos más pequeños.`,
+    inputSchema: historyInputSchema,
+    annotations: readOnly,
+  }, {
+    name: 'get_feeding_rhythm',
+    description: feedingRhythmDescription,
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: readOnly,
+  }] : [])] });
   if (method === 'tools/call' && record(params) && params.name === 'get_latest_feeding' &&
       (params.arguments === undefined || (record(params.arguments) && !Object.keys(params.arguments).length))) {
-    return reply(createLatestFeedingResult(row, new Date()));
+    if (legacyRow) return reply(createLatestFeedingResult(legacyRow, new Date()));
+    const { data, error } = await readHistory('feeding');
+    if (error) return unavailable();
+    if (!data) return unauthorized();
+    if (!record(data) || !Array.isArray(data.items)) return unavailable();
+    return reply(createCareHistoryResult(data.items));
+  }
+  if (hasHistory && method === 'tools/call' && record(params) && params.name === 'list_care_history') {
+    const args = params.arguments;
+    const from = record(args) ? timestamp(args.from) : undefined;
+    const to = record(args) ? timestamp(args.to) : undefined;
+    if (!record(args) || Object.keys(args).length !== 2 || from === undefined || to === undefined ||
+        to <= from || to - from > 31 * 86400000) {
+      return json({ jsonrpc: '2.0', id, error: { code: -32602, message: 'Provide a valid date range with offsets, up to 31 days.' } });
+    }
+    const fromIso = new Date(from).toISOString();
+    const toIso = new Date(to).toISOString();
+    const { data, error } = await readHistory('history', fromIso, toIso);
+    if (error) return unavailable();
+    if (!data) return unauthorized();
+    if (!record(data) || !Array.isArray(data.items)) return unavailable();
+    return reply(createCareHistoryResult(data.items, fromIso, toIso));
+  }
+  if (hasHistory && method === 'tools/call' && record(params) && params.name === 'get_feeding_rhythm' &&
+      (params.arguments === undefined || (record(params.arguments) && !Object.keys(params.arguments).length))) {
+    const { data, error } = await readHistory('feeding_rhythm');
+    if (error) return unavailable();
+    if (!data) return unauthorized();
+    if (!record(data) || !Array.isArray(data.items) || !record(data.items[0])) return unavailable();
+    return reply(createFeedingRhythmResult(data.items[0], new Date()));
   }
   return json({ jsonrpc: '2.0', id, error: { code: -32601, message: 'Method not available' } });
 });

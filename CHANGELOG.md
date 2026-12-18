@@ -7,6 +7,8 @@ versión correspondiente.
 
 ## Unreleased
 
+- En el piloto de dev, cada familia puede vincular el historial de tomas, pañales y sueño de un perfil concreto, junto con la misma estimación de próxima toma que muestra Relevo.
+
 - Añade un piloto interno y aislado para probar la consulta de la última toma con datos ficticios desde asistentes compatibles con MCP.
 - Prepara el control de acceso de la consulta MCP por usuario, familia y proveedor, con revocación al retirar al miembro.
 - Añade un flujo experimental de autorización y desconexión de asistentes, desactivado por defecto.

@@ -9,6 +9,7 @@ const db = new PGlite();
 const migration = await readFile(new URL('../../supabase/migrations/20261217205525_scope_mcp_feeding_access.sql', import.meta.url), 'utf8');
 const consentFix = await readFile(new URL('../../supabase/migrations/20261217215742_fix_mcp_first_consent.sql', import.meta.url), 'utf8');
 const connectionStatusMigration = await readFile(new URL('../../supabase/migrations/20261217220105_mcp_connection_status.sql', import.meta.url), 'utf8');
+const historyMigration = await readFile(new URL('../../supabase/migrations/20261218211422_mcp_care_history_consent.sql', import.meta.url), 'utf8');
 
 const userA = '00000000-0000-4000-8000-000000000001';
 const userB = '00000000-0000-4000-8000-000000000002';
@@ -59,10 +60,14 @@ try {
       ('${babyA}', 'feeding', '2025-01-21 14:00Z', now()),
       ('${babyA}', 'feeding', '2099-01-01 14:00Z', null),
       ('${babyB}', 'feeding', '2025-01-21 16:43Z', null);
+    alter table care_events add column id uuid not null default gen_random_uuid(),
+      add column ended_at timestamptz, add column amount_milliliters integer,
+      add column notes text default 'not part of the MCP response';
   `);
   await db.exec(migration);
   await db.exec(consentFix);
   await db.exec(connectionStatusMigration);
+  await db.exec(historyMigration);
   await db.query('insert into private.mcp_feeding_pilot_users values ($1,$2,$3)', [userA, familyA, babyA]);
 
   const asUser = async (id) => {
@@ -92,11 +97,59 @@ try {
   );
   const tokenRead = () => db.query("select * from read_mcp_feeding_token('token-a')");
   await assert.rejects(() => tokenRead(), { code: '42501' });
+  const historyIssue = (user, family, baby, code, provider = 'chatgpt') => db.query(
+    "select issue_mcp_care_history_code($1,$2,$3,$4,$5,'client','https://fixture.invalid','challenge') as ok",
+    [user, family, baby, provider, code],
+  );
+  const historyExchange = (code, token) => db.query(
+    "select exchange_mcp_care_history_code($1,'client','https://fixture.invalid','challenge',$2) as ok",
+    [code, token],
+  );
+  const historyRead = (token, kind = 'history', from = '2025-01-21', to = '2025-01-22') => db.query(
+    'select items from read_mcp_care_history_token($1,$2,$3,$4)', [token, kind, from, to],
+  );
+  await assert.rejects(() => historyIssue(userA, familyA, babyA, 'unauth'), { code: '42501' });
+  await assert.rejects(() => historyRead('token-a'), { code: '42501' });
   await db.exec('set role service_role');
   assert.equal((await exchange('wrong')).rows[0].issued, false);
   assert.equal((await exchange('challenge-a')).rows[0].issued, true);
   assert.equal((await exchange('challenge-a')).rows[0].issued, false);
   assert.deepEqual((await tokenRead()).rows, [{ status: 'found', occurred_at: new Date('2025-01-21T12:17Z') }]);
+  assert.deepEqual((await historyRead('token-a')).rows, []);
+  assert.equal((await historyIssue(userA, familyB, babyB, 'wrong-family')).rows[0].ok, false);
+  assert.equal((await historyIssue(userA, familyA, babyB, 'wrong-child')).rows[0].ok, false);
+  assert.equal((await historyIssue(userA, familyA, babyA, 'history-a')).rows[0].ok, true);
+  assert.equal((await historyIssue(userB, familyB, babyB, 'history-b', 'muse')).rows[0].ok, true);
+  assert.equal((await historyExchange('history-a', 'history-token-a')).rows[0].ok, true);
+  assert.equal((await historyExchange('history-a', 'replay')).rows[0].ok, false);
+  assert.equal((await historyExchange('history-b', 'history-token-b')).rows[0].ok, true);
+  assert.deepEqual((await db.query("select * from read_mcp_feeding_token('history-token-a')")).rows, []);
+  const historyA = (await historyRead('history-token-a')).rows[0].items;
+  assert.deepEqual(historyA.map((item) => item.event_type), ['diaper', 'feeding', 'feeding']);
+  assert.ok(historyA.every((item) => !('notes' in item) && !('row_id' in item)));
+  assert.equal((await historyRead('history-token-b')).rows[0].items[0].occurred_at, '2025-01-21T16:43:00+00:00');
+  assert.deepEqual((await historyRead('history-token-a', 'history', '2025-01-01', '2025-03-01')).rows, []);
+  await db.exec('reset role');
+  await db.query(`
+    insert into care_events (baby_id, event_type, occurred_at, deleted_at) values
+      ($1, 'feeding', now() - interval '7 hours', null),
+      ($1, 'feeding', now() - interval '4 hours', null),
+      ($1, 'feeding', now() - interval '1 hour', null),
+      ($1, 'feeding', now() - interval '2 hours', now()),
+      ($1, 'feeding', now() - interval '25 hours', null),
+      ($2, 'feeding', now() - interval '10 hours', null),
+      ($2, 'feeding', now() - interval '6 hours', null),
+      ($2, 'feeding', now() - interval '2 hours', null)
+  `, [babyA, babyB]);
+  await db.exec('set role service_role');
+  for (const [token, interval] of [['history-token-a', 180], ['history-token-b', 240]]) {
+    const [rhythm] = (await historyRead(token, 'feeding_rhythm')).rows[0].items;
+    assert.equal(rhythm.feeding_count, 3);
+    assert.equal(rhythm.average_interval_minutes, interval);
+  }
+  assert.deepEqual((await historyRead('token-a', 'feeding_rhythm')).rows, []);
+  await db.exec('reset role');
+  await db.exec("delete from care_events where occurred_at between now() - interval '26 hours' and now()");
   await asUser(userA);
   assert.deepEqual((await status(babyA)).rows, [
     { provider: 'chatgpt', status: 'connected' }, { provider: 'muse', status: 'inactive' },
@@ -112,7 +165,7 @@ try {
 
   await asUser(userB);
   assert.deepEqual((await status(babyA)).rows, []);
-  const connectionB = await create(familyB, babyB, 'muse');
+  const connectionB = (await db.query("select id from list_mcp_feeding_connections($1) where provider='muse'", [babyB])).rows[0].id;
   await assert.rejects(() => db.query(
     "select issue_mcp_feeding_code($1,$2,'muse','code-b','client-b','https://fixture.invalid','challenge-b')", [familyB, babyB],
   ), { code: '42501' });
@@ -126,6 +179,8 @@ try {
   assert.deepEqual((await status(babyA)).rows, [{ provider: 'muse', status: 'inactive' }]);
   await db.exec('set role service_role');
   assert.deepEqual((await tokenRead()).rows, []);
+  assert.deepEqual((await historyRead('history-token-a')).rows, []);
+  assert.deepEqual((await historyRead('history-token-a', 'feeding_rhythm')).rows, []);
   await asUser(userA);
   assert.equal((await read(connectionAMuse, 'muse')).length, 1);
   await db.exec('reset role');
@@ -138,6 +193,10 @@ try {
   assert.deepEqual(await read(connectionAMuse, 'muse'), []);
   await asUser(userB);
   assert.equal((await read(connectionB, 'muse')).length, 1);
+  await db.exec('reset role');
+  await db.query('delete from family_members where family_id = $1 and user_id = $2', [familyB, userB]);
+  await db.exec('set role service_role');
+  assert.deepEqual((await historyRead('history-token-b')).rows, []);
   console.log('Passed: PostgreSQL family isolation, provider scope, no-records, explicit revocation, removal and rejoin.');
 } finally {
   await db.close();

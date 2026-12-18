@@ -28,8 +28,9 @@ export function AssistantConnectionsUnavailable() {
 }
 
 export function AssistantConnectionsPanel({ family, baby }: { family: FamilyBabyGroup; baby: FamilyBabySummary }) {
-  const { provider, client_id, redirect_uri, code_challenge, state } = useLocalSearchParams();
+  const { provider, client_id, redirect_uri, code_challenge, state, scope } = useLocalSearchParams();
   const providerName = typeof provider === 'string' ? providerLabel(provider) : undefined;
+  const authorizingHistory = scope === 'care:history';
   const { snapshot, refresh } = useAssistantConnectionStatus(baby.id);
   const [message, setMessage] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -54,7 +55,11 @@ export function AssistantConnectionsPanel({ family, baby }: { family: FamilyBaby
     const result = await fetch(`${configuredIssuer}/approve`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ provider, client_id, redirect_uri, challenge: code_challenge, state, familyId: family.id, babyId: baby.id }),
+      body: JSON.stringify({
+        provider, client_id, redirect_uri, challenge: code_challenge, state,
+        scope: typeof scope === 'string' ? scope : undefined,
+        familyId: family.id, babyId: baby.id,
+      }),
     });
     if (!result.ok) throw new Error('Approval failed');
     const response: { redirect?: unknown } = await result.json();
@@ -73,17 +78,25 @@ export function AssistantConnectionsPanel({ family, baby }: { family: FamilyBaby
       <Text style={styles.title}>Asistentes</Text>
       <Text style={styles.copy}>Familia: {family.name} · Bebé: {baby.name}</Text>
       <Text style={styles.copy}>
-        El asistente solo puede consultar la fecha y hora de la última toma autorizada. Desconectarlo impide nuevas consultas, pero no borra respuestas guardadas en el chat.
+        La conexión solo da acceso al perfil indicado arriba. Desconectarla impide nuevas consultas,
+        pero no borra respuestas guardadas en el chat.
       </Text>
       {providerName ? (
         <>
-          <Text style={styles.copy}>{providerName} recibirá ese dato cuando lo consultes. Autoriza solo si quieres compartirlo con este proveedor.</Text>
+          <Text style={styles.copy}>
+            {authorizingHistory
+              ? `${providerName} podrá consultar fechas y horas de tomas, pañales y sueño, la cantidad registrada de una toma y el ritmo estimado que ves en Relevo. No recibirá nombres ni notas. Autoriza solo si quieres compartir estos datos.`
+              : `${providerName} solo podrá consultar la fecha y hora de la última toma. Autoriza solo si quieres compartir ese dato.`}
+          </Text>
           <Pressable accessibilityRole="button" disabled={busy} onPress={() => void run(approve)} style={styles.action}>
             <Text style={styles.actionText}>Autorizar a {providerName}</Text>
           </Pressable>
         </>
       ) : (
-        <Text style={styles.copy}>Empieza en tu asistente. Volverás a Niduna para autorizar el acceso.</Text>
+        <Text style={styles.copy}>
+          Empieza en tu asistente. Volverás a Niduna para autorizar el acceso.
+          Si ya lo vinculaste solo para consultar la última toma, vuelve a conectarlo para autorizar el historial.
+        </Text>
       )}
       {snapshot.kind === 'loading' ? <Text style={styles.copy}>Comprobando conexiones…</Text> : null}
       {snapshot.kind === 'error' ? (
