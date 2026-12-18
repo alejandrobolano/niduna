@@ -8,6 +8,7 @@ const { PGlite } = await import(pathToFileURL(resolve(process.argv[2], 'dist/ind
 const db = new PGlite();
 const migration = await readFile(new URL('../../supabase/migrations/20261217205525_scope_mcp_feeding_access.sql', import.meta.url), 'utf8');
 const consentFix = await readFile(new URL('../../supabase/migrations/20261217215742_fix_mcp_first_consent.sql', import.meta.url), 'utf8');
+const connectionStatusMigration = await readFile(new URL('../../supabase/migrations/20261217220105_mcp_connection_status.sql', import.meta.url), 'utf8');
 
 const userA = '00000000-0000-4000-8000-000000000001';
 const userB = '00000000-0000-4000-8000-000000000002';
@@ -61,6 +62,7 @@ try {
   `);
   await db.exec(migration);
   await db.exec(consentFix);
+  await db.exec(connectionStatusMigration);
   await db.query('insert into private.mcp_feeding_pilot_users values ($1,$2,$3)', [userA, familyA, babyA]);
 
   const asUser = async (id) => {
@@ -72,11 +74,14 @@ try {
   const read = async (id, provider) =>
     (await db.query('select * from get_mcp_latest_feeding($1,$2)', [id, provider])).rows;
   const revoke = (id) => db.query('select revoke_mcp_feeding_connection($1)', [id]);
+  const status = (baby) => db.query('select provider,status from get_mcp_feeding_connection_status($1) order by provider', [baby]);
 
   await db.exec('set role anon');
   await assert.rejects(() => read(userA, 'chatgpt'), { code: '42501' });
   await asUser(userA);
+  assert.deepEqual((await status(babyA)).rows, []);
   await db.query("select issue_mcp_feeding_code($1,$2,'chatgpt','code-a','client-a','https://fixture.invalid','challenge-a')", [familyA, babyA]);
+  assert.deepEqual((await status(babyA)).rows, [{ provider: 'chatgpt', status: 'pending' }]);
   const connectionA = (await db.query("select id from list_mcp_feeding_connections($1) where provider='chatgpt'", [babyA])).rows[0].id;
   const connectionAMuse = await create(familyA, babyA, 'muse');
   await assert.rejects(() => db.query(
@@ -93,6 +98,10 @@ try {
   assert.equal((await exchange('challenge-a')).rows[0].issued, false);
   assert.deepEqual((await tokenRead()).rows, [{ status: 'found', occurred_at: new Date('2025-01-21T12:17Z') }]);
   await asUser(userA);
+  assert.deepEqual((await status(babyA)).rows, [
+    { provider: 'chatgpt', status: 'connected' }, { provider: 'muse', status: 'inactive' },
+  ]);
+  await assert.rejects(() => db.query('select token_hash from private.mcp_feeding_oauth_tokens'), { code: '42501' });
   assert.deepEqual(await read(connectionA, 'chatgpt'), [{ status: 'found', occurred_at: new Date('2025-01-21T12:17Z') }]);
   assert.deepEqual(await read(connectionA, 'muse'), []);
   await assert.rejects(() => create(familyB, babyB, 'chatgpt'), { code: '42501' });
@@ -102,6 +111,7 @@ try {
   ]);
 
   await asUser(userB);
+  assert.deepEqual((await status(babyA)).rows, []);
   const connectionB = await create(familyB, babyB, 'muse');
   await assert.rejects(() => db.query(
     "select issue_mcp_feeding_code($1,$2,'muse','code-b','client-b','https://fixture.invalid','challenge-b')", [familyB, babyB],
@@ -113,6 +123,7 @@ try {
   assert.equal((await read(connectionA, 'chatgpt')).length, 1);
   await revoke(connectionA);
   assert.deepEqual(await read(connectionA, 'chatgpt'), []);
+  assert.deepEqual((await status(babyA)).rows, [{ provider: 'muse', status: 'inactive' }]);
   await db.exec('set role service_role');
   assert.deepEqual((await tokenRead()).rows, []);
   await asUser(userA);

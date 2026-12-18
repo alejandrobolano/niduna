@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.110.8';
+import { createLatestFeedingResult, latestFeedingDescription } from '../_shared/mcp-feeding-result.ts';
 
 const scope = 'feeding:latest';
 const pkcePattern = /^[A-Za-z0-9_-]{43}$/;
@@ -190,20 +191,22 @@ Deno.serve(async (request) => {
   if (method === 'initialize') {
     const version = record(params) && typeof params.protocolVersion === 'string' && versions.includes(params.protocolVersion)
       ? params.protocolVersion : versions[0];
-    return reply({ protocolVersion: version, capabilities: { tools: {} }, serverInfo: { name: 'niduna-feeding', version: '0.1.0' } });
+    return reply({
+      protocolVersion: version, capabilities: { tools: {} },
+      serverInfo: { name: 'niduna-feeding', version: '0.1.1' },
+      instructions: latestFeedingDescription,
+    });
   }
   if (method === 'ping') return reply({});
   if (method === 'tools/list') return reply({ tools: [{
     name: 'get_latest_feeding',
-    description: 'Consulta cuándo fue la última toma autorizada en Niduna. Si no hay datos, no inventes una hora.',
+    description: latestFeedingDescription,
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }] });
   if (method === 'tools/call' && record(params) && params.name === 'get_latest_feeding' &&
       (params.arguments === undefined || (record(params.arguments) && !Object.keys(params.arguments).length))) {
-    const result = row.status === 'found' && typeof row.occurred_at === 'string'
-      ? { status: 'found', occurredAt: row.occurred_at } : { status: 'empty' };
-    return reply({ structuredContent: result, content: [{ type: 'text', text: JSON.stringify(result) }] });
+    return reply(createLatestFeedingResult(row, new Date()));
   }
   return json({ jsonrpc: '2.0', id, error: { code: -32601, message: 'Method not available' } });
 });
