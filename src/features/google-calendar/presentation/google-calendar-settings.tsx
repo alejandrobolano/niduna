@@ -1,0 +1,153 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { CalendarDays } from 'lucide-react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Linking, Platform, Pressable, Text, View } from 'react-native';
+
+import type { FamilyBabyGroup } from '@/features/family/domain/family-baby-context';
+import { supabase } from '@/shared/infrastructure/supabase/client';
+import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
+
+export const calendarEnabled = process.env.EXPO_PUBLIC_NIDUNA_FEEDING_CALENDAR === 'true';
+const devSettings = 'https://dev.niduna.com/settings';
+type CalendarAction = { action: 'status' | 'begin' | 'disconnect'; familyId: string }
+  | { action: 'finish'; state: string; code: string };
+type CalendarStatus = 'unlinked' | 'active' | 'reconnect' | 'disconnecting';
+type Reply = { status?: CalendarStatus; authorizeUrl?: string; state?: string };
+
+async function send(action: CalendarAction): Promise<Reply> {
+  const { data, error } = await supabase.functions.invoke<Reply>('google-feeding-calendar', { body: action });
+  if (error || !data) throw new Error('calendar_request_failed');
+  return data;
+}
+
+export function GoogleCalendarSettings({ families, activeFamilyId }: {
+  families: FamilyBabyGroup[];
+  activeFamilyId?: string;
+}) {
+  const router = useRouter();
+  const params = useLocalSearchParams();
+  const [picked, setPicked] = useState<string>();
+  const [connection, setConnection] = useState<{ familyId: string; status?: CalendarStatus }>();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const pending = useRef<string>(undefined);
+  const family = families.find(({ id }) => id === picked)
+    ?? families.find(({ id }) => id === activeFamilyId) ?? families[0];
+  const familyId = family?.id;
+  const status = connection && connection.familyId === familyId ? connection.status : undefined;
+
+  const refresh = useCallback(async () => {
+    if (!familyId || Platform.OS !== 'web') return;
+    try {
+      const result = await send({ action: 'status', familyId });
+      setConnection({ familyId, status: result.status });
+    } catch { setMessage('No pudimos comprobar la conexión. Recarga e inténtalo de nuevo.'); }
+  }, [familyId]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const initial = setTimeout(() => void refresh(), 0);
+    const id = setInterval(() => void refresh(), 15_000);
+    return () => { clearTimeout(initial); clearInterval(id); };
+  }, [refresh]);
+
+  const { feedingCalendar, state, code, error: returnError } = params;
+  const connecting = feedingCalendar === 'return' && typeof code === 'string';
+  useEffect(() => {
+    if (Platform.OS !== 'web' || feedingCalendar !== 'return' || typeof state !== 'string' || (typeof code !== 'string' && typeof returnError !== 'string')) return;
+    const sessionKey = 'niduna.feeding-calendar.oauth';
+    if (pending.current === state || window.sessionStorage.getItem(sessionKey) !== state) return;
+    pending.current = state;
+    window.sessionStorage.removeItem(sessionKey);
+    if (typeof code !== 'string') {
+      router.replace('/settings');
+      void Promise.resolve().then(() => setMessage('No se autorizó Google Calendar.'));
+      return;
+    }
+    void send({ action: 'finish', state, code }).then(async () => {
+      setMessage('Google Calendar está vinculado. La primera sincronización puede tardar un minuto.');
+      await refresh();
+    }).catch(() => setMessage('No se pudo vincular Google Calendar. Comprueba los permisos e inténtalo de nuevo.'))
+      .finally(() => router.replace('/settings'));
+  }, [code, feedingCalendar, refresh, returnError, router, state]);
+
+  async function begin() {
+    if (!familyId || busy || connecting) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const result = await send({ action: 'begin', familyId });
+      if (!result.authorizeUrl || !result.state || new URL(result.authorizeUrl).origin !== 'https://accounts.google.com') throw new Error();
+      window.sessionStorage.setItem('niduna.feeding-calendar.oauth', result.state);
+      window.location.assign(result.authorizeUrl);
+    } catch { setMessage('No pudimos abrir la autorización de Google. Vuelve a intentarlo.'); }
+    finally { setBusy(false); }
+  }
+
+  async function disconnect() {
+    if (!familyId || busy || connecting) return;
+    setBusy(true);
+    try {
+      const result = await send({ action: 'disconnect', familyId });
+      setConnection({ familyId, status: result.status });
+      setMessage('Niduna ha detenido la sincronización. Si ya revocaste el permiso en Google, retira allí los eventos que queden.');
+    } catch { setMessage('No pudimos desconectar Google Calendar. Vuelve a intentarlo.'); }
+    finally { setBusy(false); }
+  }
+
+  if (!family) return null;
+  return (
+    <View style={styles.section}>
+      <View style={styles.heading}>
+        <CalendarDays size={20} color={colors.primaryPressed} />
+        <Text accessibilityRole="header" style={styles.title}>Google Calendar</Text>
+      </View>
+      <Text style={styles.copy}>Mantiene una sola franja estimada por bebé en un calendario privado de Niduna. El título incluye el nombre del bebé y podría leerse en voz alta. No se envía el historial de tomas.</Text>
+      {Platform.OS !== 'web' ? (
+        <Pressable accessibilityRole="link" style={styles.button}
+          onPress={() => void Linking.openURL(devSettings).catch(() => setMessage('No pudimos abrir Ajustes en el navegador.'))}>
+          <Text style={styles.action}>Gestionar en el navegador</Text>
+        </Pressable>
+      ) : (
+        <>
+          <Text style={styles.title}>Familia: {family.name}</Text>
+          {families.length > 1 ? <View style={styles.choices}>{families.map((item) => (
+            <Pressable key={item.id} accessibilityRole="button"
+              accessibilityState={{ selected: item.id === familyId }}
+              disabled={busy || connecting} onPress={() => { setConnection(undefined); setMessage(''); setPicked(item.id); }}
+              style={[styles.button, item.id === familyId && styles.selected]}>
+              <Text style={styles.action}>{item.name}</Text>
+            </Pressable>
+          ))}</View> : null}
+          {status === 'active' || status === 'reconnect' ? (
+            <Text style={styles.copy}>{status === 'active' ? 'Familia vinculada.' : 'Google necesita que vuelvas a autorizar la conexión.'}</Text>
+          ) : status === 'disconnecting' ? <Text style={styles.copy}>Retirando los eventos sincronizados…</Text> : null}
+          <View style={styles.choices}>
+            {status === 'unlinked' || status === 'reconnect' ? <Pressable accessibilityRole="button" disabled={busy || connecting}
+              onPress={() => void begin()} style={styles.button}>
+              <Text style={styles.action}>{status === 'reconnect' ? 'Volver a conectar Google' : 'Conectar Google Calendar'}</Text>
+            </Pressable> : null}
+            {status === 'active' || status === 'reconnect' ? <Pressable accessibilityRole="button" disabled={busy || connecting}
+              onPress={() => void disconnect()} style={styles.button}>
+              <Text style={styles.action}>Desconectar esta familia</Text>
+            </Pressable> : null}
+          </View>
+        </>
+      )}
+      {connecting ? <Text style={styles.copy}>Completando la autorización…</Text> : null}
+      {message ? <Text accessibilityLiveRegion="polite" style={styles.copy}>{message}</Text> : null}
+    </View>
+  );
+}
+
+const styles = createThemedStyleSheet((theme) => ({
+  section: { gap: spacing.sm, paddingTop: spacing.md },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  title: { color: theme.text, fontSize: 15, fontWeight: '800', flexShrink: 1 },
+  copy: { color: theme.textMuted, fontSize: 14, lineHeight: 21 },
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  button: { minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start', borderWidth: 1,
+    borderColor: theme.border, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
+  selected: { backgroundColor: theme.aquaSoft, borderColor: theme.primaryPressed },
+  action: { color: theme.primaryPressed, fontWeight: '800', flexShrink: 1 },
+}));

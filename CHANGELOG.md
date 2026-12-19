@@ -7,6 +7,8 @@ versión correspondiente.
 
 ## Unreleased
 
+- Añade un piloto para sincronizar en Google Calendar una sola franja de próxima toma por bebé y familia.
+
 - Agiliza el cierre del panel de cuenta y del aviso de actualización web, respetando la preferencia de movimiento reducido.
 
 - Muestra sugerencias de texto solo después de introducir al menos dos caracteres y evita actualizar el estado de carga de forma síncrona desde un efecto.

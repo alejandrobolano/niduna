@@ -25,6 +25,7 @@ import { supabaseNotificationRepository } from '@/features/notifications/infrast
 import { NotificationSettingsPanel } from '@/features/notifications/presentation/notification-settings-panel';
 import { requestGuidedOnboardingReplay } from '@/features/onboarding/infrastructure/guided-onboarding-storage';
 import { PwaInstallPanel } from '@/features/pwa/presentation/pwa-install-panel';
+import { calendarEnabled, GoogleCalendarSettings } from '@/features/google-calendar/presentation/google-calendar-settings';
 import { createThemedStyleSheet, spacing } from '@/shared/presentation/theme';
 import { ThemePreferenceControl } from '@/shared/presentation/theme-preference-control';
 
@@ -131,12 +132,15 @@ function AuthenticatedSettings({
         />
       }
       dataContent={
-        <DataExportAction
-          description="Perfil, preferencias y aportaciones realizadas por ti, incluidos tus contactos y documentos."
-          label="Descargar mis datos"
-          repository={supabaseDataExportRepository}
-          scope={{ type: 'personal' }}
-        />
+        <View style={styles.deviceContent}>
+          <DataExportAction
+            description="Perfil, preferencias y aportaciones realizadas por ti, incluidos tus contactos y documentos."
+            label="Descargar mis datos"
+            repository={supabaseDataExportRepository}
+            scope={{ type: 'personal' }}
+          />
+          {calendarEnabled ? <GoogleCalendarSettings key={userId} families={context.families} activeFamilyId={activeFamily?.id} /> : null}
+        </View>
       }
       deviceContent={deviceContent}
       profileContent={

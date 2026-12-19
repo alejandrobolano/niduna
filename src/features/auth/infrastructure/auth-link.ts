@@ -15,6 +15,7 @@ function getValue(
 
 export function parseAuthLink(url: string): AuthLinkParameters {
   const parsedUrl = new URL(url);
+  if (parsedUrl.pathname === '/settings' && parsedUrl.searchParams.get('feedingCalendar') === 'return') return {};
   const hashParameters = new URLSearchParams(parsedUrl.hash.replace(/^#/, ''));
 
   return {
