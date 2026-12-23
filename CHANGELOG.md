@@ -8,6 +8,7 @@ versión correspondiente.
 ## Unreleased
 
 - Añade un piloto para sincronizar en Google Calendar una sola franja de próxima toma por bebé y familia.
+- Permite solicitar la sincronización de Google Calendar por familia y muestra ejemplos para consultar la próxima toma con Hey Google.
 
 - Agiliza el cierre del panel de cuenta y del aviso de actualización web, respetando la preferencia de movimiento reducido.
 

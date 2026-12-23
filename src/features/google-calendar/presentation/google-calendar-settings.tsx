@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { CalendarDays } from 'lucide-react-native';
+import { CalendarDays, RefreshCw } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, Text, View } from 'react-native';
 
@@ -9,10 +9,11 @@ import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presen
 
 export const calendarEnabled = process.env.EXPO_PUBLIC_NIDUNA_FEEDING_CALENDAR === 'true';
 const devSettings = 'https://dev.niduna.com/settings';
-type CalendarAction = { action: 'status' | 'begin' | 'disconnect'; familyId: string }
+type CalendarAction = { action: 'status' | 'begin' | 'disconnect' | 'sync'; familyId: string }
   | { action: 'finish'; state: string; code: string };
 type CalendarStatus = 'unlinked' | 'active' | 'reconnect' | 'disconnecting';
-type Reply = { status?: CalendarStatus; authorizeUrl?: string; state?: string };
+type Reply = { status?: CalendarStatus; authorizeUrl?: string; state?: string; syncedAt?: string; syncRequestedAt?: string };
+type Connection = { familyId: string; status?: CalendarStatus; syncedAt?: string };
 
 async function send(action: CalendarAction): Promise<Reply> {
   const { data, error } = await supabase.functions.invoke<Reply>('google-feeding-calendar', { body: action });
@@ -27,20 +28,25 @@ export function GoogleCalendarSettings({ families, activeFamilyId }: {
   const router = useRouter();
   const params = useLocalSearchParams();
   const [picked, setPicked] = useState<string>();
-  const [connection, setConnection] = useState<{ familyId: string; status?: CalendarStatus }>();
+  const [connection, setConnection] = useState<Connection>();
   const [busy, setBusy] = useState(false);
+  const [syncRequest, setSyncRequest] = useState<{ familyId: string; at: string }>();
   const [message, setMessage] = useState('');
   const pending = useRef<string>(undefined);
   const family = families.find(({ id }) => id === picked)
     ?? families.find(({ id }) => id === activeFamilyId) ?? families[0];
   const familyId = family?.id;
   const status = connection && connection.familyId === familyId ? connection.status : undefined;
+  const babyName = family?.babies.find((baby) => baby.lifeStage === 'born')?.name;
+  const requestedAt = syncRequest?.familyId === familyId ? syncRequest?.at : undefined;
+  const syncedAt = connection?.familyId === familyId ? connection?.syncedAt : undefined;
+  const syncCompleted = Boolean(requestedAt && syncedAt && Date.parse(syncedAt) >= Date.parse(requestedAt));
 
   const refresh = useCallback(async () => {
     if (!familyId || Platform.OS !== 'web') return;
     try {
       const result = await send({ action: 'status', familyId });
-      setConnection({ familyId, status: result.status });
+      setConnection({ familyId, status: result.status, syncedAt: result.syncedAt });
     } catch { setMessage('No pudimos comprobar la conexión. Recarga e inténtalo de nuevo.'); }
   }, [familyId]);
 
@@ -90,8 +96,21 @@ export function GoogleCalendarSettings({ families, activeFamilyId }: {
     try {
       const result = await send({ action: 'disconnect', familyId });
       setConnection({ familyId, status: result.status });
+      setSyncRequest(undefined);
       setMessage('Niduna ha detenido la sincronización. Si ya revocaste el permiso en Google, retira allí los eventos que queden.');
     } catch { setMessage('No pudimos desconectar Google Calendar. Vuelve a intentarlo.'); }
+    finally { setBusy(false); }
+  }
+
+  async function requestSync() {
+    if (!familyId || status !== 'active' || busy || connecting) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const result = await send({ action: 'sync', familyId });
+      if (!result.syncRequestedAt) throw new Error('calendar_request_not_queued');
+      setSyncRequest({ familyId, at: result.syncRequestedAt });
+    } catch { setMessage('No pudimos solicitar la sincronización. Vuelve a intentarlo.'); }
     finally { setBusy(false); }
   }
 
@@ -114,7 +133,7 @@ export function GoogleCalendarSettings({ families, activeFamilyId }: {
           {families.length > 1 ? <View style={styles.choices}>{families.map((item) => (
             <Pressable key={item.id} accessibilityRole="button"
               accessibilityState={{ selected: item.id === familyId }}
-              disabled={busy || connecting} onPress={() => { setConnection(undefined); setMessage(''); setPicked(item.id); }}
+              disabled={busy || connecting} onPress={() => { setConnection(undefined); setMessage(''); setSyncRequest(undefined); setPicked(item.id); }}
               style={[styles.button, item.id === familyId && styles.selected]}>
               <Text style={styles.action}>{item.name}</Text>
             </Pressable>
@@ -123,6 +142,13 @@ export function GoogleCalendarSettings({ families, activeFamilyId }: {
             <Text style={styles.copy}>{status === 'active' ? 'Familia vinculada.' : 'Google necesita que vuelvas a autorizar la conexión.'}</Text>
           ) : status === 'disconnecting' ? <Text style={styles.copy}>Retirando los eventos sincronizados…</Text> : null}
           <View style={styles.choices}>
+            {status === 'active' ? <Pressable accessibilityRole="button"
+              accessibilityState={{ disabled: busy || connecting }}
+              disabled={busy || connecting} onPress={() => void requestSync()}
+              style={[styles.button, styles.syncButton, (busy || connecting) && styles.disabled]}>
+              <RefreshCw size={17} color={colors.primaryPressed} />
+              <Text style={styles.action}>Sincronizar ahora</Text>
+            </Pressable> : null}
             {status === 'unlinked' || status === 'reconnect' ? <Pressable accessibilityRole="button" disabled={busy || connecting}
               onPress={() => void begin()} style={styles.button}>
               <Text style={styles.action}>{status === 'reconnect' ? 'Volver a conectar Google' : 'Conectar Google Calendar'}</Text>
@@ -132,10 +158,24 @@ export function GoogleCalendarSettings({ families, activeFamilyId }: {
               <Text style={styles.action}>Desconectar esta familia</Text>
             </Pressable> : null}
           </View>
+          {status === 'active' && requestedAt ? (
+            <Text accessibilityLiveRegion="polite" style={styles.copy}>
+              {syncCompleted ? 'Sincronización completada. Solo se muestran franjas vigentes.' : 'Sincronización solicitada. Puede tardar unos minutos.'}
+            </Text>
+          ) : null}
         </>
       )}
       {connecting ? <Text style={styles.copy}>Completando la autorización…</Text> : null}
       {message ? <Text accessibilityLiveRegion="polite" style={styles.copy}>{message}</Text> : null}
+      {(status === 'active' || Platform.OS !== 'web') ? (
+        <View style={styles.voiceHelp}>
+          <Text style={styles.title} accessibilityRole="header">Prueba con Hey Google</Text>
+          <Text style={styles.copy}>Activa el calendario Niduna en tu asistente y prueba:</Text>
+          <Text style={styles.copy}>«Hey Google, ¿cuál es mi próximo evento en el calendario Niduna?»</Text>
+          <Text style={styles.copy}>«Hey Google, ¿cuál es el próximo evento de {babyName ?? 'mi bebé'} en el calendario Niduna?»</Text>
+          <Text style={styles.copy}>Si no reconoce el calendario por su nombre, prueba «Hey Google, ¿cuál es mi próximo evento?».</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -149,5 +189,8 @@ const styles = createThemedStyleSheet((theme) => ({
   button: { minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start', borderWidth: 1,
     borderColor: theme.border, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
   selected: { backgroundColor: theme.aquaSoft, borderColor: theme.primaryPressed },
+  syncButton: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: theme.aquaSoft },
+  disabled: { opacity: 0.6 },
+  voiceHelp: { gap: spacing.xs, paddingTop: spacing.sm },
   action: { color: theme.primaryPressed, fontWeight: '800', flexShrink: 1 },
 }));

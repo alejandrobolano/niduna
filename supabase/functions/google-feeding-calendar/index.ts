@@ -15,7 +15,7 @@ type OAuthOwner = { user_id: string; family_id: string };
 type Token = { access_token?: string; refresh_token?: string; scope?: string; error?: string };
 
 class SyncError extends Error {
-  constructor(readonly status: number, readonly reconnect = false) { super('calendar_sync_failed'); }
+  constructor(readonly status: number, readonly reconnect = false, readonly step = 'reconcile', readonly reason = 'unknown') { super('calendar_sync_failed'); }
 }
 
 Deno.serve(async (request) => {
@@ -42,7 +42,7 @@ Deno.serve(async (request) => {
   const server = createClient(projectUrl, serverKey, { auth: { persistSession: false, autoRefreshToken: false } });
   async function rpc<T>(name: string, args?: Record<string, unknown>): Promise<T> {
     const { data, error } = await server.rpc(name, args);
-    if (error) throw new SyncError(500);
+    if (error) throw new SyncError(500, false, name, /^[A-Z0-9]{5,8}$/.test(error.code) ? error.code : 'unknown');
     return data as T;
   }
 
@@ -52,7 +52,7 @@ Deno.serve(async (request) => {
       signal: AbortSignal.timeout(6000),
     });
     const data: Token = await res.json();
-    if (!res.ok || !data.access_token) throw new SyncError(res.status, data.error === 'invalid_grant');
+    if (!res.ok || !data.access_token) throw new SyncError(res.status, data.error === 'invalid_grant', 'google_token', data.error === 'invalid_grant' ? 'invalid_grant' : 'token_error');
     return data;
   }
 
@@ -109,7 +109,7 @@ Deno.serve(async (request) => {
         const marker = 'Niduna integration ' + link.link_id;
         const list = await google(access, '/users/me/calendarList?maxResults=250', 'GET');
         // A calendar may already exist if the previous sync stopped after Google created it.
-        if (!list.ok) throw new SyncError(list.status);
+        if (!list.ok) throw new SyncError(list.status, false, 'google_calendar_list');
         let page: { items?: { id: string; description?: string }[]; nextPageToken?: string } = await list.json();
         while (true) {
           requireTime();
@@ -121,7 +121,7 @@ Deno.serve(async (request) => {
         }
         if (!calendar) {
           const res = await google(access, '/calendars', 'POST', { summary: 'Niduna', description: marker });
-          if (!res.ok) throw new SyncError(res.status);
+          if (!res.ok) throw new SyncError(res.status, false, 'google_calendar_create');
           calendar = (await res.json() as { id: string }).id;
         }
         if (!calendar || !await maintain('calendar', calendar)) throw new SyncError(500);
@@ -167,7 +167,12 @@ Deno.serve(async (request) => {
       await maintain('success');
     } catch (error) {
       // App state, tokens and provider payloads must not be written to logs.
-      await maintain(error instanceof SyncError && error.reconnect && !link.cleanup ? 'reconnect' : 'retry');
+      const known = error instanceof SyncError ? error : undefined;
+      console.warn('feeding_calendar_sync_failed', JSON.stringify({
+        step: known?.step ?? 'transport', status: known?.status ?? 0, reason: known?.reason ?? 'unknown',
+      }));
+      await maintain(known?.reconnect && !link.cleanup ? 'reconnect' : 'retry');
+      return false;
     }
   }
 
@@ -175,8 +180,9 @@ Deno.serve(async (request) => {
     if (request.method !== 'POST' || request.headers.get('X-Niduna-Worker') !== workerKey) return response({ error: 'forbidden' }, 403);
     try {
       const links = await rpc<Link[]>('feeding_calendar_claim');
-      await Promise.all(links.map(sync));
-      return response({ processed: links.length });
+      const results = await Promise.all(links.map(sync));
+      const failed = results.filter((result) => result === false).length;
+      return response({ processed: links.length, failed }, failed ? 502 : 200);
     } catch { return response({ error: 'sync_failed' }, 500); }
   }
 
@@ -204,12 +210,13 @@ Deno.serve(async (request) => {
       });
       return response(saved ? { status: 'active' } : { error: 'cannot_link' }, saved ? 200 : 409);
     }
-    if (typeof familyId !== 'string' || !uuid.test(familyId) || !['status', 'begin', 'disconnect'].includes(action)) {
+    if (typeof familyId !== 'string' || !uuid.test(familyId) || !['status', 'begin', 'disconnect', 'sync'].includes(action)) {
       return response({ error: 'invalid' }, 400);
     }
-    const result = await rpc<{ status?: string; state?: string } | null>('feeding_calendar_connection',
+    const result = await rpc<{ status?: string; state?: string; syncRequestedAt?: string } | null>('feeding_calendar_connection',
       { actor: user.id, family: familyId, action });
     if (!result) return response({ error: 'forbidden' }, 403);
+    if (action === 'sync') return response(result, result.syncRequestedAt ? 202 : 409);
     if (action !== 'begin' || !result.state) return response(result);
     const googleUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
     googleUrl.search = new URLSearchParams({
