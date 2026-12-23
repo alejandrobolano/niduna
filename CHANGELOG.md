@@ -82,6 +82,23 @@ versión correspondiente.
 * abre los accesos del widget en el bebé correcto y evita cargas duplicadas en Relevo
 * distribuye las tres tarjetas del widget de forma homogénea en todo el ancho disponible
 
+## [1.20.0](https://github.com/alejandrobolano/niduna/compare/niduna-v1.19.1...niduna-v1.20.0) (2026-12-23)
+
+
+### Nuevas funciones
+
+* add family feeding estimates to Google Calendar ([2560619](https://github.com/alejandrobolano/niduna/commit/2560619fbf80676906b30934462f30fe4465fcf5))
+* prepare isolated Google Calendar production rollout ([e4fb094](https://github.com/alejandrobolano/niduna/commit/e4fb094edafe22007dc431b7d2d920c79fa070ec))
+* request Google Calendar sync from settings ([5f9d316](https://github.com/alejandrobolano/niduna/commit/5f9d316e6cfb31b8b65d3635353768719b7b8848))
+* retain the last Google Calendar estimate by default ([4bd6213](https://github.com/alejandrobolano/niduna/commit/4bd621310bcdfbb5e57f83bb9239b04560584ac5))
+* sync family feeding estimates to Google Calendar ([0f103a5](https://github.com/alejandrobolano/niduna/commit/0f103a590656a05d5ccf25b61e2ebb80a93adaf0))
+
+
+### Correcciones
+
+* clarify Google Calendar sync results ([e01d3a2](https://github.com/alejandrobolano/niduna/commit/e01d3a23df05e6721b62a0fb8a733f4d9a9a2864))
+* keep mobile web form inputs focused ([b512dea](https://github.com/alejandrobolano/niduna/commit/b512dea094dbeeb80870a914d168156ff6c52e3f))
+
 ## [1.19.1](https://github.com/alejandrobolano/niduna/compare/niduna-v1.19.0...niduna-v1.19.1) (2026-12-11)
 
 
