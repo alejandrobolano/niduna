@@ -7,6 +7,8 @@ versión correspondiente.
 
 ## Unreleased
 
+- Permite consultar, sincronizar y desconectar Google Calendar y cambiar la conservación del evento desde la app nativa, igual que en web.
+
 - Evita que el teclado se cierre al enfocar campos de formularios en la web móvil y la PWA.
 
 - Permite vincular Google Calendar y sincronizar una sola franja estimada de próxima toma por bebé y familia.

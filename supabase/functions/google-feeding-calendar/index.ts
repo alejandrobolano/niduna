@@ -1,7 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.110.8';
 
 import { getDesiredFeedingCalendarEvent, shouldRemoveFeedingCalendarEvent } from '../_shared/feeding-calendar-event.ts';
-import { feedingCalendarCallbackPath, getFeedingCalendarCredentials, getFeedingCalendarEnvironment } from '../_shared/feeding-calendar-environment.ts';
+import { feedingCalendarCallbackPath, feedingCalendarOrigins, getFeedingCalendarCredentials, getFeedingCalendarEnvironment, resolveFeedingCalendarRequestEnvironment } from '../_shared/feeding-calendar-environment.ts';
 import type { FeedingCalendarEnvironment } from '../_shared/feeding-calendar-environment.ts';
 
 const scope = 'https://www.googleapis.com/auth/calendar.app.created';
@@ -197,20 +197,22 @@ Deno.serve(async (request) => {
     } catch { return response({ error: 'sync_failed' }, 500); }
   }
 
-  if (request.method !== 'POST' || !environment || !origin) return response({ error: 'forbidden' }, 403);
+  if (request.method !== 'POST') return response({ error: 'forbidden' }, 403);
   const bearer = request.headers.get('Authorization');
   if (!bearer?.startsWith('Bearer ')) return response({ error: 'unauthorized' }, 401);
-  const credentials = credentialsFor(environment);
-  if (!credentials) return response({ error: 'unavailable' }, 503);
-  const callback = origin + feedingCalendarCallbackPath;
-  const environmentArgs = { target_environment: environment };
   try {
     const auth = createClient(projectUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: { user }, error } = await auth.auth.getUser(bearer.slice(7));
     if (error || !user || user.is_anonymous) return response({ error: 'unauthorized' }, 401);
     const raw = await request.text();
     if (raw.length > 4096) return response({ error: 'invalid' }, 400);
-    const { familyId, action, state, code, keepExpiredEvent } = JSON.parse(raw);
+    const { familyId, action, state, code, keepExpiredEvent, environment: requestedEnvironment } = JSON.parse(raw);
+    const target = resolveFeedingCalendarRequestEnvironment(origin, action, requestedEnvironment);
+    if (!target) return response({ error: 'forbidden' }, 403);
+    const credentials = credentialsFor(target);
+    if (!credentials) return response({ error: 'unavailable' }, 503);
+    const callback = feedingCalendarOrigins[target] + feedingCalendarCallbackPath;
+    const environmentArgs = { target_environment: target };
     if (action === 'finish') {
       if (typeof state !== 'string' || !uuid.test(state) || typeof code !== 'string' || !code || code.length > 2048)
         return response({ error: 'invalid' }, 400);

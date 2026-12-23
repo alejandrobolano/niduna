@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   getFeedingCalendarCredentials,
   getFeedingCalendarEnvironment,
+  resolveFeedingCalendarRequestEnvironment,
 } from '../../../../supabase/functions/_shared/feeding-calendar-environment';
 
 describe('Google Calendar deployment isolation', () => {
@@ -23,6 +24,24 @@ describe('Google Calendar deployment isolation', () => {
     expect(getFeedingCalendarEnvironment('https://app.niduna.com')).toBe('production');
     expect(getFeedingCalendarEnvironment('https://app.niduna.com.example.org')).toBeUndefined();
     expect(getFeedingCalendarEnvironment(null)).toBeUndefined();
+  });
+
+  it('only accepts originless management calls with an explicit, valid environment', () => {
+    for (const action of ['status', 'sync', 'retention', 'disconnect']) {
+      expect(resolveFeedingCalendarRequestEnvironment(null, action, 'development')).toBe('development');
+      expect(resolveFeedingCalendarRequestEnvironment(null, action, 'production')).toBe('production');
+      expect(resolveFeedingCalendarRequestEnvironment(null, action, undefined)).toBeUndefined();
+    }
+    for (const action of ['begin', 'finish', 'worker', undefined]) {
+      expect(resolveFeedingCalendarRequestEnvironment(null, action, 'production')).toBeUndefined();
+    }
+    expect(resolveFeedingCalendarRequestEnvironment(null, 'status', 'staging')).toBeUndefined();
+  });
+
+  it('uses the allowed browser origin instead of any environment in the request', () => {
+    expect(resolveFeedingCalendarRequestEnvironment('https://dev.niduna.com', 'begin', 'production')).toBe('development');
+    expect(resolveFeedingCalendarRequestEnvironment('https://app.niduna.com', 'finish', 'development')).toBe('production');
+    expect(resolveFeedingCalendarRequestEnvironment('https://example.org', 'status', 'production')).toBeUndefined();
   });
 
   it('keeps pilot credentials and never falls back to them for production', () => {

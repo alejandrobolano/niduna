@@ -24,6 +24,12 @@ This integration is independent from assistant connections. It uses a secondary 
 4. Verify the pilot still works. Only when the production backend and OAuth consent are ready, set `NIDUNA_FEEDING_CALENDAR_PROD=true` in GitHub's **production** environment. The next merge to master publishes the panel; PR previews continue to use only the development flag. No production Calendar connection is created until its owner authorizes it. The same account/family may authorize both environments; each connection has its own token, calendar, and event IDs. A development authorization cannot be reused in production.
 5. After release, perform a production smoke test with a consenting account: link, sync one estimate per baby, confirm the preference and event identity, and disconnect. To hide the panel without suspending synchronization for already linked users, turn off the GitHub production flag and rebuild. Turning off the production Edge Function flag also pauses existing production sync and cleanup; do not use it as a substitute for disconnecting a family.
 
+## Native management
+
+The native Calendar panel uses the same connection as the web app for the selected environment and family. It can read status, request synchronization, change event retention, and disconnect. Only initial authorization and reauthorization open web Settings in the system browser; the native panel refreshes when the user returns. The server requires an authenticated user and current family membership for management requests, and does not allow originless OAuth begin or finish requests.
+
+Deploy the updated Edge Function before distributing the new native build. No database migration or Google OAuth configuration changes are required for native management. Verify on a device with a linked test family: change retention in the app and confirm it in web Settings, request a sync, then disconnect and confirm both platforms show the updated status.
+
 ## Voice smoke test
 
 Open Settings → Data and privacy → Google Calendar in dev, select a fictional family and connect the personal Google account linked to the speaker. Record enough feeds to produce a future estimate; confirm one entry per baby. Record another feeding from a second device and confirm the same event moves after the next synchronization. Enable the Niduna calendar in Google Home and ask what is next on that calendar, then ask by baby name. Verify what the device actually reads. Disconnect and confirm the entries disappear. If Google access was revoked first, remove any remaining entries directly in Calendar.
