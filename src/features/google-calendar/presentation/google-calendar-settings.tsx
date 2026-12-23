@@ -9,7 +9,9 @@ import { supabase } from '@/shared/infrastructure/supabase/client';
 import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
 
 export const calendarEnabled = process.env.EXPO_PUBLIC_NIDUNA_FEEDING_CALENDAR === 'true';
-const devSettings = 'https://dev.niduna.com/settings';
+const calendarSettingsUrl = process.env.EXPO_PUBLIC_NIDUNA_FEEDING_CALENDAR_ENV === 'development'
+  ? 'https://dev.niduna.com/settings'
+  : 'https://app.niduna.com/settings';
 type CalendarAction = { action: 'status' | 'begin' | 'disconnect' | 'sync'; familyId: string }
   | { action: 'retention'; familyId: string; keepExpiredEvent: boolean }
   | { action: 'finish'; state: string; code: string };
@@ -156,7 +158,7 @@ export function GoogleCalendarSettings({ families, activeFamilyId }: {
       <Text style={styles.copy}>Mantiene una sola franja estimada por bebé en un calendario privado de Niduna. El título incluye el nombre del bebé y podría leerse en voz alta. No se envía el historial de tomas.</Text>
       {Platform.OS !== 'web' ? (
         <Pressable accessibilityRole="link" style={styles.button}
-          onPress={() => void Linking.openURL(devSettings).catch(() => setMessage('No pudimos abrir Ajustes en el navegador.'))}>
+          onPress={() => void Linking.openURL(calendarSettingsUrl).catch(() => setMessage('No pudimos abrir Ajustes en el navegador.'))}>
           <Text style={styles.action}>Gestionar en el navegador</Text>
         </Pressable>
       ) : (
