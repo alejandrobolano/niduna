@@ -23,16 +23,9 @@ const KeyboardAwareContext = createContext<
 >(undefined);
 const ignoreFocus = () => undefined;
 
-function revealWebTarget(target: FocusTarget): void {
-  const element = target as {
-    scrollIntoView?: (options: ScrollIntoViewOptions) => void;
-  };
-
-  element.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
-}
-
 export function KeyboardAwareScrollView({
   children,
+  keyboardDismissMode = Platform.OS === 'ios' ? 'interactive' : 'on-drag',
   ...props
 }: PropsWithChildren<ScrollViewProps>) {
   const scrollView = useRef<ScrollViewInstance>(null);
@@ -48,16 +41,13 @@ export function KeyboardAwareScrollView({
   );
 
   const revealInput = useCallback((target: FocusTarget) => {
+    if (Platform.OS === 'web') return;
+
     if (revealTimeout.current) {
       clearTimeout(revealTimeout.current);
     }
 
     revealTimeout.current = setTimeout(() => {
-      if (Platform.OS === 'web') {
-        revealWebTarget(target);
-        return;
-      }
-
       scrollView.current
         ?.getScrollResponder()
         ?.scrollResponderScrollNativeHandleToKeyboard(
@@ -65,14 +55,15 @@ export function KeyboardAwareScrollView({
           spacing.xl,
           true,
         );
-    }, Platform.OS === 'web' ? 50 : 180);
+    }, 180);
   }, []);
 
   return (
     <KeyboardAwareContext.Provider value={revealInput}>
       <ScrollView
         automaticallyAdjustKeyboardInsets
-        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+        // React Native Web dismisses on any scroll, including the browser's focus scroll.
+        keyboardDismissMode={Platform.OS === 'web' ? 'none' : keyboardDismissMode}
         ref={scrollView}
         {...props}
       >

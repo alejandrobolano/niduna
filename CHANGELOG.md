@@ -7,6 +7,12 @@ versión correspondiente.
 
 ## Unreleased
 
+- Evita que el teclado se cierre al enfocar campos de formularios en la web móvil y la PWA.
+
+- Permite vincular Google Calendar y sincronizar una sola franja estimada de próxima toma por bebé y familia.
+- Permite sincronizar Google Calendar por familia, explica cuándo no hay una franja vigente y ofrece ejemplos de Hey Google en una ayuda desplegable.
+- Conserva por defecto la última estimación vencida en Google Calendar y actualiza el mismo evento cuando hay una nueva.
+
 - Agiliza el cierre del panel de cuenta y del aviso de actualización web, respetando la preferencia de movimiento reducido.
 
 - Muestra sugerencias de texto solo después de introducir al menos dos caracteres y evita actualizar el estado de carga de forma síncrona desde un efecto.
