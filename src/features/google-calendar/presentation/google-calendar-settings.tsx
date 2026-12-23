@@ -1,9 +1,10 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { CalendarDays, RefreshCw } from 'lucide-react-native';
+import { CalendarDays, ChevronDown, ChevronUp, RefreshCw } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, Text, View } from 'react-native';
 
 import type { FamilyBabyGroup } from '@/features/family/domain/family-baby-context';
+import { hasCurrentFeedingCalendarEstimate } from '@/features/google-calendar/infrastructure/read-feeding-calendar-availability';
 import { supabase } from '@/shared/infrastructure/supabase/client';
 import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
 
@@ -31,6 +32,8 @@ export function GoogleCalendarSettings({ families, activeFamilyId }: {
   const [connection, setConnection] = useState<Connection>();
   const [busy, setBusy] = useState(false);
   const [syncRequest, setSyncRequest] = useState<{ familyId: string; at: string }>();
+  const [syncResult, setSyncResult] = useState<{ at: string; hasEstimate?: boolean }>();
+  const [voiceHelpOpen, setVoiceHelpOpen] = useState(false);
   const [message, setMessage] = useState('');
   const pending = useRef<string>(undefined);
   const family = families.find(({ id }) => id === picked)
@@ -41,6 +44,18 @@ export function GoogleCalendarSettings({ families, activeFamilyId }: {
   const requestedAt = syncRequest?.familyId === familyId ? syncRequest?.at : undefined;
   const syncedAt = connection?.familyId === familyId ? connection?.syncedAt : undefined;
   const syncCompleted = Boolean(requestedAt && syncedAt && Date.parse(syncedAt) >= Date.parse(requestedAt));
+  const checkedResult = syncResult?.at === requestedAt ? syncResult : undefined;
+
+  useEffect(() => {
+    if (!syncCompleted || !syncedAt || !requestedAt || !family || checkedResult) return;
+    let active = true;
+    const babyIds = [...family.babies, ...family.unfollowedBabies]
+      .filter(({ lifeStage }) => lifeStage === 'born').map(({ id }) => id);
+    void hasCurrentFeedingCalendarEstimate(babyIds, syncedAt)
+      .then((hasEstimate) => { if (active) setSyncResult({ at: requestedAt, hasEstimate }); })
+      .catch(() => { if (active) setSyncResult({ at: requestedAt }); });
+    return () => { active = false; };
+  }, [checkedResult, family, requestedAt, syncCompleted, syncedAt]);
 
   const refresh = useCallback(async () => {
     if (!familyId || Platform.OS !== 'web') return;
@@ -160,7 +175,11 @@ export function GoogleCalendarSettings({ families, activeFamilyId }: {
           </View>
           {status === 'active' && requestedAt ? (
             <Text accessibilityLiveRegion="polite" style={styles.copy}>
-              {syncCompleted ? 'Sincronización completada. Solo se muestran franjas vigentes.' : 'Sincronización solicitada. Puede tardar unos minutos.'}
+              {!syncCompleted ? 'Sincronización solicitada. Puede tardar unos minutos.'
+                : !checkedResult ? 'Comprobando si hay una franja vigente…'
+                  : checkedResult.hasEstimate === false ? 'Sincronización completada. No hay una próxima toma estimada para enviar a Calendar.'
+                    : checkedResult.hasEstimate === true ? 'Sincronización completada.'
+                      : 'Sincronización completada. No pudimos comprobar si hay una franja vigente.'}
             </Text>
           ) : null}
         </>
@@ -169,11 +188,18 @@ export function GoogleCalendarSettings({ families, activeFamilyId }: {
       {message ? <Text accessibilityLiveRegion="polite" style={styles.copy}>{message}</Text> : null}
       {(status === 'active' || Platform.OS !== 'web') ? (
         <View style={styles.voiceHelp}>
-          <Text style={styles.title} accessibilityRole="header">Prueba con Hey Google</Text>
-          <Text style={styles.copy}>Activa el calendario Niduna en tu asistente y prueba:</Text>
-          <Text style={styles.copy}>«Hey Google, ¿cuál es mi próximo evento en el calendario Niduna?»</Text>
-          <Text style={styles.copy}>«Hey Google, ¿cuál es el próximo evento de {babyName ?? 'mi bebé'} en el calendario Niduna?»</Text>
-          <Text style={styles.copy}>Si no reconoce el calendario por su nombre, prueba «Hey Google, ¿cuál es mi próximo evento?».</Text>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: voiceHelpOpen }}
+            style={styles.voiceToggle} onPress={() => setVoiceHelpOpen((open) => !open)}>
+            <Text style={styles.voiceLabel}>Cómo preguntar a Hey Google</Text>
+            {voiceHelpOpen ? <ChevronUp size={16} color={colors.textMuted} />
+              : <ChevronDown size={16} color={colors.textMuted} />}
+          </Pressable>
+          {voiceHelpOpen ? <>
+            <Text style={styles.copy}>Activa el calendario Niduna en tu asistente y prueba:</Text>
+            <Text style={styles.copy}>«Hey Google, ¿cuál es mi próximo evento en el calendario Niduna?»</Text>
+            <Text style={styles.copy}>«Hey Google, ¿cuál es el próximo evento de {babyName ?? 'mi bebé'} en el calendario Niduna?»</Text>
+            <Text style={styles.copy}>Si no reconoce el calendario por su nombre, prueba «Hey Google, ¿cuál es mi próximo evento?».</Text>
+          </> : null}
         </View>
       ) : null}
     </View>
@@ -192,5 +218,7 @@ const styles = createThemedStyleSheet((theme) => ({
   syncButton: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: theme.aquaSoft },
   disabled: { opacity: 0.6 },
   voiceHelp: { gap: spacing.xs, paddingTop: spacing.sm },
+  voiceToggle: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs, minHeight: 48, maxWidth: '100%' },
+  voiceLabel: { color: theme.textMuted, fontSize: 14, fontWeight: '600', flexShrink: 1 },
   action: { color: theme.primaryPressed, fontWeight: '800', flexShrink: 1 },
 }));
