@@ -9,6 +9,7 @@ versión correspondiente.
 
 - Añade un piloto para sincronizar en Google Calendar una sola franja de próxima toma por bebé y familia.
 - Permite sincronizar Google Calendar por familia, explica cuándo no hay una franja vigente y ofrece ejemplos de Hey Google en una ayuda desplegable.
+- Conserva por defecto la última estimación vencida en Google Calendar y actualiza el mismo evento cuando hay una nueva.
 
 - Agiliza el cierre del panel de cuenta y del aviso de actualización web, respetando la preferencia de movimiento reducido.
 

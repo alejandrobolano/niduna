@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { CalendarDays, ChevronDown, ChevronUp, RefreshCw } from 'lucide-react-native';
+import { CalendarDays, Check, ChevronDown, ChevronUp, RefreshCw } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, Text, View } from 'react-native';
 
@@ -11,10 +11,11 @@ import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presen
 export const calendarEnabled = process.env.EXPO_PUBLIC_NIDUNA_FEEDING_CALENDAR === 'true';
 const devSettings = 'https://dev.niduna.com/settings';
 type CalendarAction = { action: 'status' | 'begin' | 'disconnect' | 'sync'; familyId: string }
+  | { action: 'retention'; familyId: string; keepExpiredEvent: boolean }
   | { action: 'finish'; state: string; code: string };
 type CalendarStatus = 'unlinked' | 'active' | 'reconnect' | 'disconnecting';
-type Reply = { status?: CalendarStatus; authorizeUrl?: string; state?: string; syncedAt?: string; syncRequestedAt?: string };
-type Connection = { familyId: string; status?: CalendarStatus; syncedAt?: string };
+type Reply = { status?: CalendarStatus; authorizeUrl?: string; state?: string; syncedAt?: string; syncRequestedAt?: string; keepExpiredEvent?: boolean };
+type Connection = { familyId: string; status?: CalendarStatus; syncedAt?: string; keepExpiredEvent?: boolean };
 
 async function send(action: CalendarAction): Promise<Reply> {
   const { data, error } = await supabase.functions.invoke<Reply>('google-feeding-calendar', { body: action });
@@ -39,7 +40,9 @@ export function GoogleCalendarSettings({ families, activeFamilyId }: {
   const family = families.find(({ id }) => id === picked)
     ?? families.find(({ id }) => id === activeFamilyId) ?? families[0];
   const familyId = family?.id;
-  const status = connection && connection.familyId === familyId ? connection.status : undefined;
+  const selectedConnection = connection?.familyId === familyId ? connection : undefined;
+  const status = selectedConnection?.status;
+  const keepExpiredEvent = selectedConnection?.keepExpiredEvent;
   const babyName = family?.babies.find((baby) => baby.lifeStage === 'born')?.name;
   const requestedAt = syncRequest?.familyId === familyId ? syncRequest?.at : undefined;
   const syncedAt = connection?.familyId === familyId ? connection?.syncedAt : undefined;
@@ -61,7 +64,8 @@ export function GoogleCalendarSettings({ families, activeFamilyId }: {
     if (!familyId || Platform.OS !== 'web') return;
     try {
       const result = await send({ action: 'status', familyId });
-      setConnection({ familyId, status: result.status, syncedAt: result.syncedAt });
+      setConnection({ familyId, status: result.status, syncedAt: result.syncedAt,
+        keepExpiredEvent: result.keepExpiredEvent });
     } catch { setMessage('No pudimos comprobar la conexión. Recarga e inténtalo de nuevo.'); }
   }, [familyId]);
 
@@ -129,6 +133,19 @@ export function GoogleCalendarSettings({ families, activeFamilyId }: {
     finally { setBusy(false); }
   }
 
+  async function changeRetentionPreference() {
+    if (!familyId || status !== 'active' || typeof keepExpiredEvent !== 'boolean' || busy || connecting) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const result = await send({ action: 'retention', familyId, keepExpiredEvent: !keepExpiredEvent });
+      if (typeof result.keepExpiredEvent !== 'boolean') throw new Error('calendar_retention_unavailable');
+      setConnection((current) => current?.familyId === familyId
+        ? { ...current, keepExpiredEvent: result.keepExpiredEvent } : current);
+    } catch { setMessage('No pudimos guardar la preferencia del calendario. Vuelve a intentarlo.'); }
+    finally { setBusy(false); }
+  }
+
   if (!family) return null;
   return (
     <View style={styles.section}>
@@ -173,11 +190,28 @@ export function GoogleCalendarSettings({ families, activeFamilyId }: {
               <Text style={styles.action}>Desconectar esta familia</Text>
             </Pressable> : null}
           </View>
+          {status === 'active' && typeof keepExpiredEvent === 'boolean' ? (
+            <Pressable accessibilityRole="checkbox"
+              accessibilityLabel="Conservar la última estimación cuando venza"
+              accessibilityHint="Cuando haya una nueva estimación, se actualizará el mismo evento."
+              accessibilityState={{ checked: keepExpiredEvent, disabled: busy || connecting }}
+              disabled={busy || connecting}
+              onPress={() => void changeRetentionPreference()}
+              style={({ pressed }) => [styles.retentionOption, (pressed || busy || connecting) && styles.disabled]}>
+              <View style={[styles.checkbox, keepExpiredEvent && styles.checkboxChecked]}>
+                {keepExpiredEvent ? <Check size={14} color={colors.onAccent} strokeWidth={3} /> : null}
+              </View>
+              <View style={styles.retentionCopy}>
+                <Text style={styles.retentionLabel}>Conservar la última estimación cuando venza</Text>
+                <Text style={styles.copy}>La próxima estimación actualizará el mismo evento.</Text>
+              </View>
+            </Pressable>
+          ) : null}
           {status === 'active' && requestedAt ? (
             <Text accessibilityLiveRegion="polite" style={styles.copy}>
               {!syncCompleted ? 'Sincronización solicitada. Puede tardar unos minutos.'
                 : !checkedResult ? 'Comprobando si hay una franja vigente…'
-                  : checkedResult.hasEstimate === false ? 'Sincronización completada. No hay una próxima toma estimada para enviar a Calendar.'
+                  : checkedResult.hasEstimate === false ? 'Sincronización completada. No hay una nueva franja vigente para enviar a Calendar.'
                     : checkedResult.hasEstimate === true ? 'Sincronización completada.'
                       : 'Sincronización completada. No pudimos comprobar si hay una franja vigente.'}
             </Text>
@@ -217,6 +251,11 @@ const styles = createThemedStyleSheet((theme) => ({
   selected: { backgroundColor: theme.aquaSoft, borderColor: theme.primaryPressed },
   syncButton: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: theme.aquaSoft },
   disabled: { opacity: 0.6 },
+  retentionOption: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48, paddingVertical: spacing.xs, alignSelf: 'flex-start', maxWidth: '100%' },
+  checkbox: { width: 20, height: 20, borderWidth: 1, borderColor: theme.primaryPressed, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  checkboxChecked: { backgroundColor: theme.primaryPressed },
+  retentionCopy: { flexShrink: 1 },
+  retentionLabel: { color: theme.text, fontSize: 14, fontWeight: '600' },
   voiceHelp: { gap: spacing.xs, paddingTop: spacing.sm },
   voiceToggle: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs, minHeight: 48, maxWidth: '100%' },
   voiceLabel: { color: theme.textMuted, fontSize: 14, fontWeight: '600', flexShrink: 1 },

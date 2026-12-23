@@ -1,6 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.110.8';
 
-import { getDesiredFeedingCalendarEvent } from '../_shared/feeding-calendar-event.ts';
+import { getDesiredFeedingCalendarEvent, shouldRemoveFeedingCalendarEvent } from '../_shared/feeding-calendar-event.ts';
 
 const scope = 'https://www.googleapis.com/auth/calendar.app.created';
 const discoveryScope = 'https://www.googleapis.com/auth/calendar.calendarlist.readonly';
@@ -130,9 +130,13 @@ Deno.serve(async (request) => {
 
       const eventsPath = '/calendars/' + encodeURIComponent(calendar) + '/events';
       const rows = await readEvents('list');
+      const retained = rows.some((row) => row.payload && !desired.has(row.baby_id))
+        ? new Set((await rpc<{ baby_id: string }[]>('feeding_calendar_retained_babies', lease)).map((row) => row.baby_id))
+        : new Set<string>();
       for (const row of rows) {
         requireTime();
-        if (desired.has(row.baby_id)) continue;
+        if (!shouldRemoveFeedingCalendarEvent(desired.has(row.baby_id), retained.has(row.baby_id),
+          row.payload?.end.dateTime, now)) continue;
         const res = await google(access, eventsPath + '/' + row.event_id.replaceAll('-', ''), 'DELETE');
         if (!res.ok && res.status !== 404 && res.status !== 410) throw new SyncError(res.status);
         await readEvents('remove', row.baby_id);
@@ -195,7 +199,7 @@ Deno.serve(async (request) => {
     if (error || !user || user.is_anonymous) return response({ error: 'unauthorized' }, 401);
     const raw = await request.text();
     if (raw.length > 4096) return response({ error: 'invalid' }, 400);
-    const { familyId, action, state, code } = JSON.parse(raw);
+    const { familyId, action, state, code, keepExpiredEvent } = JSON.parse(raw);
     if (action === 'finish') {
       if (typeof state !== 'string' || !uuid.test(state) || typeof code !== 'string' || !code || code.length > 2048)
         return response({ error: 'invalid' }, 400);
@@ -210,13 +214,25 @@ Deno.serve(async (request) => {
       });
       return response(saved ? { status: 'active' } : { error: 'cannot_link' }, saved ? 200 : 409);
     }
-    if (typeof familyId !== 'string' || !uuid.test(familyId) || !['status', 'begin', 'disconnect', 'sync'].includes(action)) {
+    if (typeof familyId !== 'string' || !uuid.test(familyId) || !['status', 'begin', 'disconnect', 'sync', 'retention'].includes(action)) {
       return response({ error: 'invalid' }, 400);
+    }
+    if (action === 'retention') {
+      if (typeof keepExpiredEvent !== 'boolean') return response({ error: 'invalid' }, 400);
+      const preference = await rpc<boolean | null>('feeding_calendar_retention_preference',
+        { actor: user.id, family: familyId, keep_expired: keepExpiredEvent });
+      return preference === null ? response({ error: 'cannot_update_retention' }, 403)
+        : response({ keepExpiredEvent: preference });
     }
     const result = await rpc<{ status?: string; state?: string; syncRequestedAt?: string } | null>('feeding_calendar_connection',
       { actor: user.id, family: familyId, action });
     if (!result) return response({ error: 'forbidden' }, 403);
     if (action === 'sync') return response(result, result.syncRequestedAt ? 202 : 409);
+    if (action === 'status' && result.status === 'active') {
+      const preference = await rpc<boolean | null>('feeding_calendar_retention_preference',
+        { actor: user.id, family: familyId });
+      return response({ ...result, keepExpiredEvent: preference });
+    }
     if (action !== 'begin' || !result.state) return response(result);
     const googleUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
     googleUrl.search = new URLSearchParams({

@@ -2,6 +2,16 @@ import { createFeedingRhythmEstimate, isFeedingRhythmEstimatePast } from './feed
 
 type EstimateInput = Parameters<typeof createFeedingRhythmEstimate>[0];
 
+export function shouldRemoveFeedingCalendarEvent(
+  hasReplacement: boolean,
+  keepExpired: boolean,
+  confirmedEnd: string | undefined,
+  now: Date,
+): boolean {
+  if (hasReplacement) return false;
+  return !(keepExpired && confirmedEnd && Date.parse(confirmedEnd) <= now.getTime());
+}
+
 export function getDesiredFeedingCalendarEvent(
   input: EstimateInput,
   babyLabel: string,
