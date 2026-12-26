@@ -1,26 +1,30 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { openAuthSessionAsync } from 'expo-web-browser';
 import { CalendarDays, Check, ChevronDown, ChevronUp, RefreshCw } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, Platform, Pressable, Text, View } from 'react-native';
+import { AppState, Platform, Pressable, Text, View } from 'react-native';
 
 import type { FamilyBabyGroup } from '@/features/family/domain/family-baby-context';
+import { nativeCalendarReturnUrl, parseNativeCalendarReturn } from '@/features/google-calendar/domain/parse-native-calendar-return';
 import { hasCurrentFeedingCalendarEstimate } from '@/features/google-calendar/infrastructure/read-feeding-calendar-availability';
 import { supabase } from '@/shared/infrastructure/supabase/client';
 import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
 
 export const calendarEnabled = process.env.EXPO_PUBLIC_NIDUNA_FEEDING_CALENDAR === 'true';
-const calendarSettingsUrl = process.env.EXPO_PUBLIC_NIDUNA_FEEDING_CALENDAR_ENV === 'development'
-  ? 'https://dev.niduna.com/settings'
-  : 'https://app.niduna.com/settings';
+const nativeCalendarEnvironment = process.env.EXPO_PUBLIC_NIDUNA_FEEDING_CALENDAR_ENV === 'development'
+  ? 'development' : 'production';
 type CalendarAction = { action: 'status' | 'begin' | 'disconnect' | 'sync'; familyId: string }
+  | { action: 'begin-native'; familyId: string }
+  | { action: 'finish-native'; state: string; code: string; verifier: string }
   | { action: 'retention'; familyId: string; keepExpiredEvent: boolean }
   | { action: 'finish'; state: string; code: string };
 type CalendarStatus = 'unlinked' | 'active' | 'reconnect' | 'disconnecting';
-type Reply = { status?: CalendarStatus; authorizeUrl?: string; state?: string; syncedAt?: string; syncRequestedAt?: string; keepExpiredEvent?: boolean };
+type Reply = { status?: CalendarStatus; authorizeUrl?: string; state?: string; verifier?: string; syncedAt?: string; syncRequestedAt?: string; keepExpiredEvent?: boolean };
 type Connection = { familyId: string; status?: CalendarStatus; syncedAt?: string; keepExpiredEvent?: boolean };
 
 async function send(action: CalendarAction): Promise<Reply> {
-  const { data, error } = await supabase.functions.invoke<Reply>('google-feeding-calendar', { body: action });
+  const body = Platform.OS === 'web' ? action : { ...action, environment: nativeCalendarEnvironment };
+  const { data, error } = await supabase.functions.invoke<Reply>('google-feeding-calendar', { body });
   if (error || !data) throw new Error('calendar_request_failed');
   return data;
 }
@@ -38,7 +42,10 @@ export function GoogleCalendarSettings({ families, activeFamilyId }: {
   const [syncResult, setSyncResult] = useState<{ at: string; hasEstimate?: boolean }>();
   const [voiceHelpOpen, setVoiceHelpOpen] = useState(false);
   const [message, setMessage] = useState('');
+  const [unavailableFamily, setUnavailableFamily] = useState<string>();
   const pending = useRef<string>(undefined);
+  const refreshVersion = useRef(0);
+  const invalidateRefresh = useCallback(() => { refreshVersion.current++; }, []);
   const family = families.find(({ id }) => id === picked)
     ?? families.find(({ id }) => id === activeFamilyId) ?? families[0];
   const familyId = family?.id;
@@ -63,23 +70,37 @@ export function GoogleCalendarSettings({ families, activeFamilyId }: {
   }, [checkedResult, family, requestedAt, syncCompleted, syncedAt]);
 
   const refresh = useCallback(async () => {
-    if (!familyId || Platform.OS !== 'web') return;
+    if (!familyId) return;
+    const version = ++refreshVersion.current;
     try {
       const result = await send({ action: 'status', familyId });
+      if (version !== refreshVersion.current) return;
       setConnection({ familyId, status: result.status, syncedAt: result.syncedAt,
         keepExpiredEvent: result.keepExpiredEvent });
-    } catch { setMessage('No pudimos comprobar la conexión. Recarga e inténtalo de nuevo.'); }
+      setUnavailableFamily(undefined);
+    } catch {
+      if (version === refreshVersion.current) setUnavailableFamily(familyId);
+    }
   }, [familyId]);
 
   useEffect(() => {
-    if (Platform.OS !== 'web') return;
     const initial = setTimeout(() => void refresh(), 0);
-    const id = setInterval(() => void refresh(), 15_000);
-    return () => { clearTimeout(initial); clearInterval(id); };
-  }, [refresh]);
+    const id = setInterval(() => {
+      if (Platform.OS === 'web' || AppState.currentState === 'active') void refresh();
+    }, 15_000);
+    const subscription = Platform.OS === 'web' ? undefined : AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refresh();
+    });
+    return () => {
+      clearTimeout(initial);
+      clearInterval(id);
+      subscription?.remove();
+      invalidateRefresh();
+    };
+  }, [invalidateRefresh, refresh]);
 
   const { feedingCalendar, state, code, error: returnError } = params;
-  const connecting = feedingCalendar === 'return' && typeof code === 'string';
+  const connecting = Platform.OS === 'web' && feedingCalendar === 'return' && typeof code === 'string';
   useEffect(() => {
     if (Platform.OS !== 'web' || feedingCalendar !== 'return' || typeof state !== 'string' || (typeof code !== 'string' && typeof returnError !== 'string')) return;
     const sessionKey = 'niduna.feeding-calendar.oauth';
@@ -103,11 +124,29 @@ export function GoogleCalendarSettings({ families, activeFamilyId }: {
     setBusy(true);
     setMessage('');
     try {
-      const result = await send({ action: 'begin', familyId });
+      const result = await send({ action: Platform.OS === 'web' ? 'begin' : 'begin-native', familyId });
       if (!result.authorizeUrl || !result.state || new URL(result.authorizeUrl).origin !== 'https://accounts.google.com') throw new Error();
+      if (Platform.OS !== 'web') {
+        if (!result.verifier) throw new Error('missing_calendar_verifier');
+        const browser = await openAuthSessionAsync(result.authorizeUrl, nativeCalendarReturnUrl);
+        if (browser.type !== 'success') {
+          setMessage('No se autorizó Google Calendar.');
+          return;
+        }
+        const code = parseNativeCalendarReturn(browser.url, result.state);
+        if (!code) {
+          setMessage('No se autorizó Google Calendar.');
+          return;
+        }
+        const saved = await send({ action: 'finish-native', state: result.state, code, verifier: result.verifier });
+        if (saved.status !== 'active') throw new Error('calendar_link_not_saved');
+        setMessage('Google Calendar está vinculado. La primera sincronización puede tardar un minuto.');
+        await refresh();
+        return;
+      }
       window.sessionStorage.setItem('niduna.feeding-calendar.oauth', result.state);
       window.location.assign(result.authorizeUrl);
-    } catch { setMessage('No pudimos abrir la autorización de Google. Vuelve a intentarlo.'); }
+    } catch { setMessage('No pudimos vincular Google Calendar. Vuelve a intentarlo.'); }
     finally { setBusy(false); }
   }
 
@@ -116,6 +155,7 @@ export function GoogleCalendarSettings({ families, activeFamilyId }: {
     setBusy(true);
     try {
       const result = await send({ action: 'disconnect', familyId });
+      refreshVersion.current++;
       setConnection({ familyId, status: result.status });
       setSyncRequest(undefined);
       setMessage('Niduna ha detenido la sincronización. Si ya revocaste el permiso en Google, retira allí los eventos que queden.');
@@ -142,6 +182,7 @@ export function GoogleCalendarSettings({ families, activeFamilyId }: {
     try {
       const result = await send({ action: 'retention', familyId, keepExpiredEvent: !keepExpiredEvent });
       if (typeof result.keepExpiredEvent !== 'boolean') throw new Error('calendar_retention_unavailable');
+      refreshVersion.current++;
       setConnection((current) => current?.familyId === familyId
         ? { ...current, keepExpiredEvent: result.keepExpiredEvent } : current);
     } catch { setMessage('No pudimos guardar la preferencia del calendario. Vuelve a intentarlo.'); }
@@ -156,73 +197,67 @@ export function GoogleCalendarSettings({ families, activeFamilyId }: {
         <Text accessibilityRole="header" style={styles.title}>Google Calendar</Text>
       </View>
       <Text style={styles.copy}>Mantiene una sola franja estimada por bebé en un calendario privado de Niduna. El título incluye el nombre del bebé y podría leerse en voz alta. No se envía el historial de tomas.</Text>
-      {Platform.OS !== 'web' ? (
-        <Pressable accessibilityRole="link" style={styles.button}
-          onPress={() => void Linking.openURL(calendarSettingsUrl).catch(() => setMessage('No pudimos abrir Ajustes en el navegador.'))}>
-          <Text style={styles.action}>Gestionar en el navegador</Text>
+      <Text style={styles.title}>Familia: {family.name}</Text>
+      {families.length > 1 ? <View style={styles.choices}>{families.map((item) => (
+        <Pressable key={item.id} accessibilityRole="button"
+          accessibilityState={{ selected: item.id === familyId }}
+          disabled={busy || connecting} onPress={() => { setConnection(undefined); setMessage(''); setSyncRequest(undefined); setPicked(item.id); }}
+          style={[styles.button, item.id === familyId && styles.selected]}>
+          <Text style={styles.action}>{item.name}</Text>
         </Pressable>
-      ) : (
-        <>
-          <Text style={styles.title}>Familia: {family.name}</Text>
-          {families.length > 1 ? <View style={styles.choices}>{families.map((item) => (
-            <Pressable key={item.id} accessibilityRole="button"
-              accessibilityState={{ selected: item.id === familyId }}
-              disabled={busy || connecting} onPress={() => { setConnection(undefined); setMessage(''); setSyncRequest(undefined); setPicked(item.id); }}
-              style={[styles.button, item.id === familyId && styles.selected]}>
-              <Text style={styles.action}>{item.name}</Text>
-            </Pressable>
-          ))}</View> : null}
-          {status === 'active' || status === 'reconnect' ? (
-            <Text style={styles.copy}>{status === 'active' ? 'Familia vinculada.' : 'Google necesita que vuelvas a autorizar la conexión.'}</Text>
-          ) : status === 'disconnecting' ? <Text style={styles.copy}>Retirando los eventos sincronizados…</Text> : null}
-          <View style={styles.choices}>
-            {status === 'active' ? <Pressable accessibilityRole="button"
-              accessibilityState={{ disabled: busy || connecting }}
-              disabled={busy || connecting} onPress={() => void requestSync()}
-              style={[styles.button, styles.syncButton, (busy || connecting) && styles.disabled]}>
-              <RefreshCw size={17} color={colors.primaryPressed} />
-              <Text style={styles.action}>Sincronizar ahora</Text>
-            </Pressable> : null}
-            {status === 'unlinked' || status === 'reconnect' ? <Pressable accessibilityRole="button" disabled={busy || connecting}
-              onPress={() => void begin()} style={styles.button}>
-              <Text style={styles.action}>{status === 'reconnect' ? 'Volver a conectar Google' : 'Conectar Google Calendar'}</Text>
-            </Pressable> : null}
-            {status === 'active' || status === 'reconnect' ? <Pressable accessibilityRole="button" disabled={busy || connecting}
-              onPress={() => void disconnect()} style={styles.button}>
-              <Text style={styles.action}>Desconectar esta familia</Text>
-            </Pressable> : null}
+      ))}</View> : null}
+      {status === 'active' || status === 'reconnect' ? (
+        <Text style={styles.copy}>{status === 'active' ? 'Familia vinculada.' : 'Google necesita que vuelvas a autorizar la conexión.'}</Text>
+      ) : status === 'disconnecting' ? <Text style={styles.copy}>Retirando los eventos sincronizados…</Text> : null}
+      {unavailableFamily === familyId ? (
+        <Text accessibilityLiveRegion="polite" style={styles.copy}>No pudimos comprobar la conexión. Volveremos a intentarlo.</Text>
+      ) : !status ? <Text style={styles.copy}>Comprobando la conexión…</Text> : null}
+      <View style={styles.choices}>
+        {status === 'active' ? <Pressable accessibilityRole="button"
+          accessibilityState={{ disabled: busy || connecting }}
+          disabled={busy || connecting} onPress={() => void requestSync()}
+          style={[styles.button, styles.syncButton, (busy || connecting) && styles.disabled]}>
+          <RefreshCw size={17} color={colors.primaryPressed} />
+          <Text style={styles.action}>Sincronizar ahora</Text>
+        </Pressable> : null}
+        {status === 'unlinked' || status === 'reconnect' ? <Pressable accessibilityRole="button" disabled={busy || connecting}
+          onPress={() => void begin()} style={styles.button}>
+          <Text style={styles.action}>{status === 'reconnect' ? 'Volver a conectar Google' : 'Conectar Google Calendar'}</Text>
+        </Pressable> : null}
+        {status === 'active' || status === 'reconnect' ? <Pressable accessibilityRole="button" disabled={busy || connecting}
+          onPress={() => void disconnect()} style={styles.button}>
+          <Text style={styles.action}>Desconectar esta familia</Text>
+        </Pressable> : null}
+      </View>
+      {status === 'active' && typeof keepExpiredEvent === 'boolean' ? (
+        <Pressable accessibilityRole="checkbox"
+          accessibilityLabel="Conservar la última estimación cuando venza"
+          accessibilityHint="Cuando haya una nueva estimación, se actualizará el mismo evento."
+          accessibilityState={{ checked: keepExpiredEvent, disabled: busy || connecting }}
+          disabled={busy || connecting}
+          onPress={() => void changeRetentionPreference()}
+          style={({ pressed }) => [styles.retentionOption, (pressed || busy || connecting) && styles.disabled]}>
+          <View style={[styles.checkbox, keepExpiredEvent && styles.checkboxChecked]}>
+            {keepExpiredEvent ? <Check size={14} color={colors.onAccent} strokeWidth={3} /> : null}
           </View>
-          {status === 'active' && typeof keepExpiredEvent === 'boolean' ? (
-            <Pressable accessibilityRole="checkbox"
-              accessibilityLabel="Conservar la última estimación cuando venza"
-              accessibilityHint="Cuando haya una nueva estimación, se actualizará el mismo evento."
-              accessibilityState={{ checked: keepExpiredEvent, disabled: busy || connecting }}
-              disabled={busy || connecting}
-              onPress={() => void changeRetentionPreference()}
-              style={({ pressed }) => [styles.retentionOption, (pressed || busy || connecting) && styles.disabled]}>
-              <View style={[styles.checkbox, keepExpiredEvent && styles.checkboxChecked]}>
-                {keepExpiredEvent ? <Check size={14} color={colors.onAccent} strokeWidth={3} /> : null}
-              </View>
-              <View style={styles.retentionCopy}>
-                <Text style={styles.retentionLabel}>Conservar la última estimación cuando venza</Text>
-                <Text style={styles.copy}>La próxima estimación actualizará el mismo evento.</Text>
-              </View>
-            </Pressable>
-          ) : null}
-          {status === 'active' && requestedAt ? (
-            <Text accessibilityLiveRegion="polite" style={styles.copy}>
-              {!syncCompleted ? 'Sincronización solicitada. Puede tardar unos minutos.'
-                : !checkedResult ? 'Comprobando si hay una franja vigente…'
-                  : checkedResult.hasEstimate === false ? 'Sincronización completada. No hay una nueva franja vigente para enviar a Calendar.'
-                    : checkedResult.hasEstimate === true ? 'Sincronización completada.'
-                      : 'Sincronización completada. No pudimos comprobar si hay una franja vigente.'}
-            </Text>
-          ) : null}
-        </>
-      )}
+          <View style={styles.retentionCopy}>
+            <Text style={styles.retentionLabel}>Conservar la última estimación cuando venza</Text>
+            <Text style={styles.copy}>La próxima estimación actualizará el mismo evento.</Text>
+          </View>
+        </Pressable>
+      ) : null}
+      {status === 'active' && requestedAt ? (
+        <Text accessibilityLiveRegion="polite" style={styles.copy}>
+          {!syncCompleted ? 'Sincronización solicitada. Puede tardar unos minutos.'
+            : !checkedResult ? 'Comprobando si hay una franja vigente…'
+              : checkedResult.hasEstimate === false ? 'Sincronización completada. No hay una nueva franja vigente para enviar a Calendar.'
+                : checkedResult.hasEstimate === true ? 'Sincronización completada.'
+                  : 'Sincronización completada. No pudimos comprobar si hay una franja vigente.'}
+        </Text>
+      ) : null}
       {connecting ? <Text style={styles.copy}>Completando la autorización…</Text> : null}
       {message ? <Text accessibilityLiveRegion="polite" style={styles.copy}>{message}</Text> : null}
-      {(status === 'active' || Platform.OS !== 'web') ? (
+      {status === 'active' ? (
         <View style={styles.voiceHelp}>
           <Pressable accessibilityRole="button" accessibilityState={{ expanded: voiceHelpOpen }}
             style={styles.voiceToggle} onPress={() => setVoiceHelpOpen((open) => !open)}>

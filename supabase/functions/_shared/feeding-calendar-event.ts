@@ -1,4 +1,4 @@
-import { createFeedingRhythmEstimate, isFeedingRhythmEstimatePast } from './feeding-rhythm-estimate.ts';
+import { createFeedingRhythmEstimate, formatFeedingInterval, isFeedingRhythmEstimatePast } from './feeding-rhythm-estimate.ts';
 
 type EstimateInput = Parameters<typeof createFeedingRhythmEstimate>[0];
 
@@ -23,7 +23,7 @@ export function getDesiredFeedingCalendarEvent(
   const label = babyLabel.trim();
   return {
     summary: label ? `Próxima toma estimada · ${label}` : 'Próxima toma estimada',
-    description: 'Estimación de Niduna basada en las tomas registradas. No es una pauta de alimentación.',
+    description: `Estimación de Niduna basada en un intervalo promedio de ${formatFeedingInterval(estimate.averageIntervalMinutes)} entre tomas registradas en las últimas 24 horas. Es orientativa, no una pauta de alimentación.`,
     start: { dateTime: estimate.rangeStartAt.toISOString() },
     end: { dateTime: estimate.rangeEndAt.toISOString() },
     transparency: 'transparent',
