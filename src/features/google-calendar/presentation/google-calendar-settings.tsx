@@ -45,6 +45,7 @@ export function GoogleCalendarSettings({ families, activeFamilyId }: {
   const [unavailableFamily, setUnavailableFamily] = useState<string>();
   const pending = useRef<string>(undefined);
   const refreshVersion = useRef(0);
+  const invalidateRefresh = useCallback(() => { refreshVersion.current++; }, []);
   const family = families.find(({ id }) => id === picked)
     ?? families.find(({ id }) => id === activeFamilyId) ?? families[0];
   const familyId = family?.id;
@@ -94,9 +95,9 @@ export function GoogleCalendarSettings({ families, activeFamilyId }: {
       clearTimeout(initial);
       clearInterval(id);
       subscription?.remove();
-      refreshVersion.current++;
+      invalidateRefresh();
     };
-  }, [refresh]);
+  }, [invalidateRefresh, refresh]);
 
   const { feedingCalendar, state, code, error: returnError } = params;
   const connecting = Platform.OS === 'web' && feedingCalendar === 'return' && typeof code === 'string';

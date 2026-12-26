@@ -8,9 +8,9 @@ const state = '00000000-0000-0000-0000-000000000001';
 const html = readFileSync(new URL('../public/calendar-native-return.html', import.meta.url), 'utf8');
 const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? '';
 
-function visit(search: string) {
+function visit(search) {
   if (!script) throw new Error('Missing Calendar return script');
-  const replace = vi.fn<(url: string) => void>();
+  const replace = vi.fn();
   const replaceState = vi.fn();
   const link = { href: nativeCalendarReturnUrl };
   runInNewContext(script, {
