@@ -14,7 +14,7 @@ This integration is independent from assistant connections. It uses a secondary 
 1. In Google Cloud, enable the Google Calendar API. Create a Web application OAuth client with exact authorized redirect URI `https://dev.niduna.com/settings?feedingCalendar=return`. Add the pilot account as a test user if the consent screen is in Testing.
 2. Set `FEEDING_CALENDAR_GOOGLE_CLIENT_ID`, `FEEDING_CALENDAR_GOOGLE_CLIENT_SECRET`, `FEEDING_CALENDAR_WORKER_SECRET` and `FEEDING_CALENDAR_ENABLED=true` as Edge Function secrets. Do not send secrets in chat or commit them. Store the same worker secret in Vault as `feeding_calendar_worker`; the project URL Vault secret must already exist as `project_url`.
 3. Apply the migration, then deploy `google-feeding-calendar` without gateway JWT verification: the worker authenticates with its dedicated secret and interactive requests verify the Niduna user session inside the function. The cron job runs once a minute and stays idle without its Vault secret.
-4. Set `NIDUNA_FEEDING_CALENDAR_DEV=true` in GitHub's development environment and deploy the PR preview. For a native pilot build set `EXPO_PUBLIC_NIDUNA_FEEDING_CALENDAR=true` and `EXPO_PUBLIC_NIDUNA_FEEDING_CALENDAR_ENV=development`; native settings open the same authenticated web flow in the system browser. Native builds that enable Calendar without the development override open production Settings.
+4. Set `NIDUNA_FEEDING_CALENDAR_DEV=true` in GitHub's development environment and deploy the PR preview. For a native pilot build set `EXPO_PUBLIC_NIDUNA_FEEDING_CALENDAR=true` and `EXPO_PUBLIC_NIDUNA_FEEDING_CALENDAR_ENV=development`. Without the development override, native builds target the production connection.
 
 ## Release checklist
 
@@ -26,9 +26,9 @@ This integration is independent from assistant connections. It uses a secondary 
 
 ## Native management
 
-The native Calendar panel uses the same connection as the web app for the selected environment and family. It can read status, request synchronization, change event retention, and disconnect. Only initial authorization and reauthorization open web Settings in the system browser; the native panel refreshes when the user returns. The server requires an authenticated user and current family membership for management requests, and does not allow originless OAuth begin or finish requests.
+The native Calendar panel uses the same connection as the web app for the selected environment and family. It can link, read status, request synchronization, change event retention, and disconnect. Linking opens Google's consent in a system authentication session. The HTTPS callback hands the result back to Niduna; the app checks the state and completes the code exchange through the Edge Function with PKCE and the existing Niduna session. The verifier stays in memory during the attempt. The app does not receive Google's tokens or the client secret.
 
-Deploy the updated Edge Function before distributing the new native build. No database migration or Google OAuth configuration changes are required for native management. Verify on a device with a linked test family: change retention in the app and confirm it in web Settings, request a sync, then disconnect and confirm both platforms show the updated status.
+Keep the existing web callback and add `https://dev.niduna.com/calendar-native-return.html` to the dev OAuth client and `https://app.niduna.com/calendar-native-return.html` to the production OAuth client. Deploy the callback page and updated Edge Function before distributing the new native build. No database migration or credential rotation is required. Verify on a device with a test family: authorize, cancel a separate attempt, change retention in the app and confirm it in web Settings, request a sync, then disconnect and confirm both platforms show the updated status. Verify that a current event's description uses the same average interval as Relevo.
 
 ## Voice smoke test
 

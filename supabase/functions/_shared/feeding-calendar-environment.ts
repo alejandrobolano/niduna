@@ -15,7 +15,10 @@ export function resolveFeedingCalendarRequestEnvironment(
   action: unknown,
   requestedEnvironment: unknown,
 ): FeedingCalendarEnvironment | undefined {
-  if (origin !== null) return getFeedingCalendarEnvironment(origin);
+  if (origin !== null) {
+    if (action === 'begin-native' || action === 'finish-native') return undefined;
+    return getFeedingCalendarEnvironment(origin);
+  }
 
   // Originless clients can manage existing links, but OAuth stays in the web flow.
   switch (action) {
@@ -23,12 +26,15 @@ export function resolveFeedingCalendarRequestEnvironment(
     case 'sync':
     case 'retention':
     case 'disconnect':
+    case 'begin-native':
+    case 'finish-native':
       return requestedEnvironment === 'development' || requestedEnvironment === 'production'
         ? requestedEnvironment : undefined;
   }
 }
 
 export const feedingCalendarCallbackPath = '/settings?feedingCalendar=return';
+export const nativeFeedingCalendarCallbackPath = '/calendar-native-return.html';
 
 export function getFeedingCalendarCredentials(
   environment: FeedingCalendarEnvironment,

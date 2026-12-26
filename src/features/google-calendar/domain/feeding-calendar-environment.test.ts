@@ -26,8 +26,8 @@ describe('Google Calendar deployment isolation', () => {
     expect(getFeedingCalendarEnvironment(null)).toBeUndefined();
   });
 
-  it('only accepts originless management calls with an explicit, valid environment', () => {
-    for (const action of ['status', 'sync', 'retention', 'disconnect']) {
+  it('only accepts supported originless calls with an explicit, valid environment', () => {
+    for (const action of ['status', 'sync', 'retention', 'disconnect', 'begin-native', 'finish-native']) {
       expect(resolveFeedingCalendarRequestEnvironment(null, action, 'development')).toBe('development');
       expect(resolveFeedingCalendarRequestEnvironment(null, action, 'production')).toBe('production');
       expect(resolveFeedingCalendarRequestEnvironment(null, action, undefined)).toBeUndefined();
@@ -41,6 +41,7 @@ describe('Google Calendar deployment isolation', () => {
   it('uses the allowed browser origin instead of any environment in the request', () => {
     expect(resolveFeedingCalendarRequestEnvironment('https://dev.niduna.com', 'begin', 'production')).toBe('development');
     expect(resolveFeedingCalendarRequestEnvironment('https://app.niduna.com', 'finish', 'development')).toBe('production');
+    expect(resolveFeedingCalendarRequestEnvironment('https://app.niduna.com', 'finish-native', 'production')).toBeUndefined();
     expect(resolveFeedingCalendarRequestEnvironment('https://example.org', 'status', 'production')).toBeUndefined();
   });
 

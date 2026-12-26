@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Volver a Niduna</title>
+</head>
+<body>
+  <main>
+    <h1>Volver a Niduna</h1>
+    <p id="message">Si la app no se abre automáticamente, usa el enlace.</p>
+    <a id="open-niduna" href="niduna:///settings">Abrir Niduna</a>
+  </main>
+  <script>
+    const source = new URLSearchParams(location.search);
+    const state = source.get('state');
+    const code = source.get('code');
+    const target = new URL('niduna:///settings');
+    history.replaceState(null, '', location.pathname);
+    if (state && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(state)) {
+      target.searchParams.set('feedingCalendar', 'return');
+      target.searchParams.set('state', state);
+      if (code && code.length <= 2048 && !source.has('error')) target.searchParams.set('code', code);
+      else target.searchParams.set('error', 'not_authorized');
+      document.getElementById('open-niduna').href = target.href;
+      location.replace(target.href);
+    } else {
+      document.getElementById('message').textContent = 'No se pudo completar la autorización. Vuelve a Niduna e inténtalo de nuevo.';
+    }
+  </script>
+</body>
+</html>

@@ -1,9 +1,11 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { openAuthSessionAsync } from 'expo-web-browser';
 import { CalendarDays, Check, ChevronDown, ChevronUp, RefreshCw } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Linking, Platform, Pressable, Text, View } from 'react-native';
+import { AppState, Platform, Pressable, Text, View } from 'react-native';
 
 import type { FamilyBabyGroup } from '@/features/family/domain/family-baby-context';
+import { nativeCalendarReturnUrl, parseNativeCalendarReturn } from '@/features/google-calendar/domain/parse-native-calendar-return';
 import { hasCurrentFeedingCalendarEstimate } from '@/features/google-calendar/infrastructure/read-feeding-calendar-availability';
 import { supabase } from '@/shared/infrastructure/supabase/client';
 import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
@@ -11,14 +13,13 @@ import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presen
 export const calendarEnabled = process.env.EXPO_PUBLIC_NIDUNA_FEEDING_CALENDAR === 'true';
 const nativeCalendarEnvironment = process.env.EXPO_PUBLIC_NIDUNA_FEEDING_CALENDAR_ENV === 'development'
   ? 'development' : 'production';
-const calendarSettingsUrl = nativeCalendarEnvironment === 'development'
-  ? 'https://dev.niduna.com/settings'
-  : 'https://app.niduna.com/settings';
 type CalendarAction = { action: 'status' | 'begin' | 'disconnect' | 'sync'; familyId: string }
+  | { action: 'begin-native'; familyId: string }
+  | { action: 'finish-native'; state: string; code: string; verifier: string }
   | { action: 'retention'; familyId: string; keepExpiredEvent: boolean }
   | { action: 'finish'; state: string; code: string };
 type CalendarStatus = 'unlinked' | 'active' | 'reconnect' | 'disconnecting';
-type Reply = { status?: CalendarStatus; authorizeUrl?: string; state?: string; syncedAt?: string; syncRequestedAt?: string; keepExpiredEvent?: boolean };
+type Reply = { status?: CalendarStatus; authorizeUrl?: string; state?: string; verifier?: string; syncedAt?: string; syncRequestedAt?: string; keepExpiredEvent?: boolean };
 type Connection = { familyId: string; status?: CalendarStatus; syncedAt?: string; keepExpiredEvent?: boolean };
 
 async function send(action: CalendarAction): Promise<Reply> {
@@ -122,15 +123,29 @@ export function GoogleCalendarSettings({ families, activeFamilyId }: {
     setBusy(true);
     setMessage('');
     try {
+      const result = await send({ action: Platform.OS === 'web' ? 'begin' : 'begin-native', familyId });
+      if (!result.authorizeUrl || !result.state || new URL(result.authorizeUrl).origin !== 'https://accounts.google.com') throw new Error();
       if (Platform.OS !== 'web') {
-        await Linking.openURL(calendarSettingsUrl);
+        if (!result.verifier) throw new Error('missing_calendar_verifier');
+        const browser = await openAuthSessionAsync(result.authorizeUrl, nativeCalendarReturnUrl);
+        if (browser.type !== 'success') {
+          setMessage('No se autorizó Google Calendar.');
+          return;
+        }
+        const code = parseNativeCalendarReturn(browser.url, result.state);
+        if (!code) {
+          setMessage('No se autorizó Google Calendar.');
+          return;
+        }
+        const saved = await send({ action: 'finish-native', state: result.state, code, verifier: result.verifier });
+        if (saved.status !== 'active') throw new Error('calendar_link_not_saved');
+        setMessage('Google Calendar está vinculado. La primera sincronización puede tardar un minuto.');
+        await refresh();
         return;
       }
-      const result = await send({ action: 'begin', familyId });
-      if (!result.authorizeUrl || !result.state || new URL(result.authorizeUrl).origin !== 'https://accounts.google.com') throw new Error();
       window.sessionStorage.setItem('niduna.feeding-calendar.oauth', result.state);
       window.location.assign(result.authorizeUrl);
-    } catch { setMessage('No pudimos abrir la autorización de Google. Vuelve a intentarlo.'); }
+    } catch { setMessage('No pudimos vincular Google Calendar. Vuelve a intentarlo.'); }
     finally { setBusy(false); }
   }
 
@@ -206,8 +221,7 @@ export function GoogleCalendarSettings({ families, activeFamilyId }: {
         </Pressable> : null}
         {status === 'unlinked' || status === 'reconnect' ? <Pressable accessibilityRole="button" disabled={busy || connecting}
           onPress={() => void begin()} style={styles.button}>
-          <Text style={styles.action}>{Platform.OS !== 'web' ? 'Autorizar en el navegador'
-            : status === 'reconnect' ? 'Volver a conectar Google' : 'Conectar Google Calendar'}</Text>
+          <Text style={styles.action}>{status === 'reconnect' ? 'Volver a conectar Google' : 'Conectar Google Calendar'}</Text>
         </Pressable> : null}
         {status === 'active' || status === 'reconnect' ? <Pressable accessibilityRole="button" disabled={busy || connecting}
           onPress={() => void disconnect()} style={styles.button}>
