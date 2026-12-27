@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import {
+  formatFeedingInterval,
   isFeedingRhythmEstimatePast,
   type FeedingRhythmEstimate,
 } from '@/features/care/domain/feeding-rhythm-estimate';
@@ -25,13 +26,6 @@ function formatTime(value: Date): string {
     hour: '2-digit',
     minute: '2-digit',
   }).format(value);
-}
-
-function formatInterval(minutes: number): string {
-  const hours = Math.floor(minutes / 60);
-  const remainingMinutes = minutes % 60;
-  if (hours === 0) return `${remainingMinutes} min`;
-  return remainingMinutes > 0 ? `${hours} h ${remainingMinutes} min` : `${hours} h`;
 }
 
 export function FeedingRhythmInfo({
@@ -86,7 +80,7 @@ export function FeedingRhythmInfo({
         <View style={styles.details}>
           <View style={styles.detailRow}>
             <Text style={styles.detailLabel}>Intervalo medio</Text>
-            <Text style={styles.detailValue}>{formatInterval(estimate.averageIntervalMinutes)}</Text>
+            <Text style={styles.detailValue}>{formatFeedingInterval(estimate.averageIntervalMinutes)}</Text>
           </View>
           <View style={styles.detailRow}>
             <Text style={styles.detailLabel}>Tomas analizadas</Text>

@@ -1,13 +1,18 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.110.8';
 
 import { getDesiredFeedingCalendarEvent, shouldRemoveFeedingCalendarEvent } from '../_shared/feeding-calendar-event.ts';
-import { feedingCalendarCallbackPath, getFeedingCalendarCredentials, getFeedingCalendarEnvironment } from '../_shared/feeding-calendar-environment.ts';
+import { feedingCalendarCallbackPath, feedingCalendarOrigins, getFeedingCalendarCredentials, getFeedingCalendarEnvironment, nativeFeedingCalendarCallbackPath, resolveFeedingCalendarRequestEnvironment } from '../_shared/feeding-calendar-environment.ts';
 import type { FeedingCalendarEnvironment } from '../_shared/feeding-calendar-environment.ts';
 
 const scope = 'https://www.googleapis.com/auth/calendar.app.created';
 const discoveryScope = 'https://www.googleapis.com/auth/calendar.calendarlist.readonly';
 const googleApi = 'https://www.googleapis.com/calendar/v3';
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const pkceVerifier = /^[a-zA-Z0-9._~-]{43,128}$/;
+
+function base64Url(bytes: Uint8Array): string {
+  return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
 const credentialsFor = (environment: FeedingCalendarEnvironment) =>
   getFeedingCalendarCredentials(environment, (key) => Deno.env.get(key));
 type Credentials = NonNullable<ReturnType<typeof credentialsFor>>;
@@ -147,7 +152,7 @@ Deno.serve(async (request) => {
         requireTime();
         const row = rows.find((item) => item.baby_id === baby) ?? (await readEvents('reserve', baby))[0];
         if (!row) throw new SyncError(500);
-        if (row.payload && row.payload.summary === event.summary &&
+        if (row.payload && row.payload.summary === event.summary && row.payload.description === event.description &&
             row.payload.start.dateTime === event.start.dateTime && row.payload.end.dateTime === event.end.dateTime) continue;
         const id = row.event_id.replaceAll('-', '');
         let res = row.payload ? await google(access, eventsPath + '/' + id, 'PATCH', event)
@@ -197,26 +202,32 @@ Deno.serve(async (request) => {
     } catch { return response({ error: 'sync_failed' }, 500); }
   }
 
-  if (request.method !== 'POST' || !environment || !origin) return response({ error: 'forbidden' }, 403);
+  if (request.method !== 'POST') return response({ error: 'forbidden' }, 403);
   const bearer = request.headers.get('Authorization');
   if (!bearer?.startsWith('Bearer ')) return response({ error: 'unauthorized' }, 401);
-  const credentials = credentialsFor(environment);
-  if (!credentials) return response({ error: 'unavailable' }, 503);
-  const callback = origin + feedingCalendarCallbackPath;
-  const environmentArgs = { target_environment: environment };
   try {
     const auth = createClient(projectUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: { user }, error } = await auth.auth.getUser(bearer.slice(7));
     if (error || !user || user.is_anonymous) return response({ error: 'unauthorized' }, 401);
     const raw = await request.text();
     if (raw.length > 4096) return response({ error: 'invalid' }, 400);
-    const { familyId, action, state, code, keepExpiredEvent } = JSON.parse(raw);
-    if (action === 'finish') {
+    const { familyId, action, state, code, keepExpiredEvent, verifier, environment: requestedEnvironment } = JSON.parse(raw);
+    const target = resolveFeedingCalendarRequestEnvironment(origin, action, requestedEnvironment);
+    if (!target) return response({ error: 'forbidden' }, 403);
+    const credentials = credentialsFor(target);
+    if (!credentials) return response({ error: 'unavailable' }, 503);
+    const nativeOAuth = action === 'begin-native' || action === 'finish-native';
+    const callback = feedingCalendarOrigins[target] + (nativeOAuth ? nativeFeedingCalendarCallbackPath : feedingCalendarCallbackPath);
+    const environmentArgs = { target_environment: target };
+    if (action === 'finish' || action === 'finish-native') {
       if (typeof state !== 'string' || !uuid.test(state) || typeof code !== 'string' || !code || code.length > 2048)
+        return response({ error: 'invalid' }, 400);
+      if (nativeOAuth && (typeof verifier !== 'string' || !pkceVerifier.test(verifier)))
         return response({ error: 'invalid' }, 400);
       const [owner] = await rpc<OAuthOwner[]>('feeding_calendar_consume', { ...environmentArgs, oauth_state: state, actor: user.id });
       if (!owner) return response({ error: 'invalid' }, 400);
-      const data = await token(credentials, { grant_type: 'authorization_code', code, redirect_uri: callback });
+      const data = await token(credentials, { grant_type: 'authorization_code', code, redirect_uri: callback,
+        ...(nativeOAuth ? { code_verifier: verifier } : {}) });
       const granted = data.scope?.split(' ') ?? [];
       if (!data.refresh_token || !granted.includes(scope) || !granted.includes(discoveryScope))
         return response({ error: 'permissions_required' }, 400);
@@ -225,7 +236,7 @@ Deno.serve(async (request) => {
       });
       return response(saved ? { status: 'active' } : { error: 'cannot_link' }, saved ? 200 : 409);
     }
-    if (typeof familyId !== 'string' || !uuid.test(familyId) || !['status', 'begin', 'disconnect', 'sync', 'retention'].includes(action)) {
+    if (typeof familyId !== 'string' || !uuid.test(familyId) || !['status', 'begin', 'begin-native', 'disconnect', 'sync', 'retention'].includes(action)) {
       return response({ error: 'invalid' }, 400);
     }
     if (action === 'retention') {
@@ -236,7 +247,7 @@ Deno.serve(async (request) => {
         : response({ keepExpiredEvent: preference });
     }
     const result = await rpc<{ status?: string; state?: string; syncRequestedAt?: string } | null>('feeding_calendar_connection',
-      { ...environmentArgs, actor: user.id, family: familyId, action });
+      { ...environmentArgs, actor: user.id, family: familyId, action: action === 'begin-native' ? 'begin' : action });
     if (!result) return response({ error: 'forbidden' }, 403);
     if (action === 'sync') return response(result, result.syncRequestedAt ? 202 : 409);
     if (action === 'status' && result.status === 'active') {
@@ -244,12 +255,19 @@ Deno.serve(async (request) => {
         { ...environmentArgs, actor: user.id, family: familyId });
       return response({ ...result, keepExpiredEvent: preference });
     }
-    if (action !== 'begin' || !result.state) return response(result);
+    if ((action !== 'begin' && action !== 'begin-native') || !result.state) return response(result);
     const googleUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
     googleUrl.search = new URLSearchParams({
       client_id: credentials.clientId, redirect_uri: callback, response_type: 'code', access_type: 'offline',
       prompt: 'consent', scope: scope + ' ' + discoveryScope, state: result.state,
     }).toString();
+    if (nativeOAuth) {
+      const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
+      const challenge = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+      googleUrl.searchParams.set('code_challenge', base64Url(new Uint8Array(challenge)));
+      googleUrl.searchParams.set('code_challenge_method', 'S256');
+      return response({ authorizeUrl: googleUrl.href, state: result.state, verifier });
+    }
     return response({ authorizeUrl: googleUrl.href, state: result.state });
   } catch { return response({ error: 'failed' }, 503); }
 });

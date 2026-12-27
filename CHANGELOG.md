@@ -7,6 +7,9 @@ versión correspondiente.
 
 ## Unreleased
 
+- Permite consultar, sincronizar y desconectar Google Calendar y cambiar la conservación del evento desde la app nativa, igual que en web.
+- Permite vincular Google Calendar desde la app nativa y muestra en el evento el intervalo promedio entre tomas que usa Relevo.
+
 - Evita que el teclado se cierre al enfocar campos de formularios en la web móvil y la PWA.
 
 - Permite vincular Google Calendar y sincronizar una sola franja estimada de próxima toma por bebé y familia.
