@@ -85,6 +85,14 @@ versión correspondiente.
 * abre los accesos del widget en el bebé correcto y evita cargas duplicadas en Relevo
 * distribuye las tres tarjetas del widget de forma homogénea en todo el ancho disponible
 
+## [1.21.0](https://github.com/alejandrobolano/niduna/compare/niduna-v1.20.0...niduna-v1.21.0) (2026-12-27)
+
+
+### Nuevas funciones
+
+* link Google Calendar from native and show feeding average ([79d0849](https://github.com/alejandrobolano/niduna/commit/79d0849b260f8fcf5f76ea8a26244b8a38fc35d7))
+* manage Google Calendar from native settings ([607b900](https://github.com/alejandrobolano/niduna/commit/607b900c217d5f2b008cee60429b6ba0365c05b7))
+
 ## [1.20.0](https://github.com/alejandrobolano/niduna/compare/niduna-v1.19.1...niduna-v1.20.0) (2026-12-23)
 
 
