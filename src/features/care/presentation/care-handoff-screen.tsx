@@ -1081,7 +1081,12 @@ export function CareHandoffScreen({
   if (isLoading) {
     return (
       <SafeAreaView edges={appScreenSafeAreaEdges} style={styles.safeArea}>
-        <ScreenSkeleton label="Preparando el relevo" />
+        <ScrollView contentContainerStyle={styles.page}>
+          <View style={styles.content}>
+            {topContent}
+            <ScreenSkeleton label="Preparando el relevo" />
+          </View>
+        </ScrollView>
       </SafeAreaView>
     );
   }

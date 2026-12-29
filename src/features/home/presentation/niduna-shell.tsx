@@ -489,6 +489,7 @@ function AuthenticatedApp({
       avatarKey={activeFamily?.currentUserAvatarKey}
       avatarUrl={activeFamily?.currentUserAvatarUrl}
       email={user.email}
+      displayName={activeFamily?.currentUserDisplayName}
       relationship={activeFamily?.currentUserRelationship}
       onOpenAccountSettings={() => router.push('/settings')}
       onOpenFamilyActivity={
@@ -700,6 +701,7 @@ function AuthenticatedApp({
   if (activeSection === 'activity' && canManageBabies) {
     return renderAppScreen(
       <FamilyActivityScreen
+        key={activeFamily.id}
         familyId={activeFamily.id}
         familyName={activeFamily.name}
         repository={supabaseFamilyAuditRepository}

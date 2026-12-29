@@ -39,7 +39,7 @@ export function ScreenSkeleton({ label, avatar, rows }: LoadingSkeletonProps) {
 }
 
 const styles = createThemedStyleSheet((colors) => ({
-  screen: { alignSelf: 'center', width: '100%', maxWidth: 952, padding: spacing.lg, gap: spacing.lg },
+  screen: { width: '100%', gap: spacing.lg },
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg },
   list: { gap: spacing.md },
   row: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, minHeight: 56 },

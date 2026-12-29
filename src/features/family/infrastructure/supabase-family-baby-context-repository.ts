@@ -52,7 +52,7 @@ export const supabaseFamilyBabyContextRepository: FamilyBabyContextRepository =
             .select('baby_id')
             .eq('user_id', userId),
           supabase.rpc('list_archived_babies'),
-          supabase.from('profiles').select('avatar_key, avatar_path').eq('id', userId).single(),
+          supabase.from('profiles').select('display_name, avatar_key, avatar_path').eq('id', userId).single(),
         ]);
       const error =
         familiesResult.error ??
@@ -83,6 +83,7 @@ export const supabaseFamilyBabyContextRepository: FamilyBabyContextRepository =
         archivedResult.data ?? [],
         {
           avatar_key: profileResult.data?.avatar_key,
+          display_name: profileResult.data?.display_name,
           avatar_url: profileResult.data?.avatar_path
             ? profilePhotoUrls.get(profileResult.data.avatar_path)
             : undefined,

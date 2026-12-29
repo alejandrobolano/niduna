@@ -7,6 +7,8 @@ versión correspondiente.
 
 ## Unreleased
 
+- Mantiene la cabecera visible al cargar Relevo, Bebé y Familia, mejora el correo en el panel de cuenta y separa la actividad al cambiar de familia.
+
 - Reorganiza Bebé, Familia y Ajustes, adapta el panel de cuenta y las confirmaciones a pantallas pequeñas y muestra la estructura de las listas mientras cargan.
 - Añade un aviso de Google Calendar cinco minutos antes del inicio de la franja estimada de la próxima toma.
 

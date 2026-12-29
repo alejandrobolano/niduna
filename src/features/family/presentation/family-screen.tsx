@@ -567,7 +567,12 @@ export function FamilyScreen({
   if (isLoading) {
     return (
       <SafeAreaView edges={appScreenSafeAreaEdges} style={styles.safeArea}>
-        <ScreenSkeleton label="Cargando la familia" />
+        <KeyboardAvoidingView style={styles.flex}>
+          <ScrollView contentContainerStyle={styles.content}>
+            {topContent}
+            <ScreenSkeleton label="Cargando la familia" />
+          </ScrollView>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     );
   }

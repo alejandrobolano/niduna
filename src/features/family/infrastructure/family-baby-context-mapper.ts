@@ -25,6 +25,7 @@ interface BabyRow {
 }
 
 interface CurrentProfileRow {
+  display_name?: string | null;
   avatar_key?: MemberAvatarVariant | null;
   avatar_url?: string;
 }
@@ -78,6 +79,7 @@ export function mapFamilyBabyGroups(
           .map(mapBaby),
         currentUserAvatarKey: currentProfile.avatar_key ?? undefined,
         currentUserAvatarUrl: currentProfile.avatar_url,
+        currentUserDisplayName: currentProfile.display_name?.trim() || undefined,
         currentUserRelationship: membership.relationship ?? 'other',
         id: family.id,
         name: family.name,

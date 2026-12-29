@@ -21,6 +21,7 @@ import {
 } from '@/shared/presentation/theme';
 
 interface SessionBannerProps {
+  displayName?: string;
   email: string;
   avatarKey?: MemberAvatarVariant;
   avatarUrl?: string;
@@ -30,6 +31,7 @@ interface SessionBannerProps {
 }
 
 export function SessionBanner({
+  displayName,
   email,
   avatarKey,
   avatarUrl,
@@ -118,13 +120,14 @@ export function SessionBanner({
                 <View style={styles.identity}>
                   <AnimalAvatar accessibilityLabel="Tu avatar" photoUrl={avatarUrl} size={52} variant={resolveMemberAvatar(avatarKey, relationship)} />
                   <View style={styles.copy}>
-                    <Text numberOfLines={2} style={styles.email}>
-                      {email}
-                    </Text>
+                    <Text numberOfLines={2} style={styles.displayName}>{displayName || 'Mi cuenta'}</Text>
                     <Text style={styles.caption}>
                       Sesión protegida en este dispositivo
                     </Text>
                   </View>
+                  <ScrollView horizontal style={styles.emailLine} showsHorizontalScrollIndicator={false}>
+                    <Text selectable numberOfLines={1} style={styles.email}>{email}</Text>
+                  </ScrollView>
                 </View>
                 <Pressable
                   accessibilityHint="Abre la pantalla completa de ajustes"
@@ -272,6 +275,7 @@ const styles = createThemedStyleSheet((colors) => ({
     width: 48,
   },
   identity: {
+    flexWrap: 'wrap',
     alignItems: 'center',
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
@@ -288,8 +292,10 @@ const styles = createThemedStyleSheet((colors) => ({
     width: 52,
   },
   panelAvatarText: { color: colors.lavender, fontSize: 20, fontWeight: '900' },
-  copy: { flex: 1 },
-  email: { color: colors.text, fontSize: 13, fontWeight: '800' },
+  copy: { flex: 1, minWidth: 0 },
+  displayName: { color: colors.text, fontSize: 16, fontWeight: '800' },
+  emailLine: { width: '100%', flexGrow: 0 },
+  email: { color: colors.textMuted, fontSize: 13, lineHeight: 20 },
   caption: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
   settingsLink: {
     alignItems: 'center',

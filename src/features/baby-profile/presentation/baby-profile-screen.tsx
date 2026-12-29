@@ -653,7 +653,12 @@ export function BabyProfileScreen({
   if (isLoading) {
     return (
       <SafeAreaView edges={appScreenSafeAreaEdges} style={styles.safeArea}>
-        <ScreenSkeleton label="Preparando el perfil" />
+        <KeyboardAvoidingView style={styles.flex}>
+          <ScrollView contentContainerStyle={styles.content}>
+            {topContent}
+            <ScreenSkeleton label="Preparando el perfil" />
+          </ScrollView>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     );
   }
