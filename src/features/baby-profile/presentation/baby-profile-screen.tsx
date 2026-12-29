@@ -1,6 +1,8 @@
 import { Image } from 'expo-image';
 import {
   Camera,
+  ChevronDown,
+  ChevronRight,
   FileText,
   Heart,
   HeartHandshake,
@@ -24,6 +26,7 @@ import {
   Pressable,
   ScrollView,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -62,7 +65,6 @@ import {
 } from '@/shared/domain/weight';
 import { dateToIso } from '@/shared/presentation/date';
 import { NuniMascot } from '@/shared/presentation/nuni-mascot';
-import { ScreenHero } from '@/shared/presentation/screen-hero';
 import {
   appScreenContentBottomPadding,
   appScreenSafeAreaEdges,
@@ -243,6 +245,9 @@ export function BabyProfileScreen({
   repository,
   topContent,
 }: BabyProfileScreenProps) {
+  const { width, fontScale } = useWindowDimensions();
+  const wide = width >= 860 && fontScale < 1.4;
+  const [isProfileOpen, setProfileOpen] = useState(false);
   const [lifeStage, setLifeStage] = useState<BabyLifeStage>('expected');
   const [name, setName] = useState('');
   const [date, setDate] = useState('');
@@ -548,6 +553,35 @@ export function BabyProfileScreen({
     !lastSavedProfile ||
     JSON.stringify(profile) !== JSON.stringify(lastSavedProfile);
   const isSaved = Boolean(lastSavedProfile) && !hasUnsavedChanges;
+  const resourceLinks = [
+    { Icon: FileText, label: 'Documentos', onPress: onOpenDocuments, tone: styles.documentsTone },
+    { Icon: MapPinned, label: 'Contactos importantes', onPress: onOpenContacts, tone: styles.contactsTone },
+    { Icon: WalletCards, label: 'Gastos', onPress: onOpenExpenses, tone: styles.expensesTone },
+    { Icon: Pill, label: 'Medicamentos y vacunas', onPress: onOpenMedications, tone: styles.medicationTone },
+  ];
+  const storedMeasurements = lastSavedProfile?.birthMeasurement;
+  const birthDetails = [
+    storedMeasurements?.weightGrams !== undefined
+      ? `${formatGramsAsKilogramsInput(storedMeasurements.weightGrams)} kg`
+      : undefined,
+    storedMeasurements?.lengthCentimeters !== undefined
+      ? `${storedMeasurements.lengthCentimeters.toLocaleString('es-ES')} cm`
+      : undefined,
+  ].filter(Boolean).join(' · ');
+  const storedBloodType = formatBloodType(lastSavedProfile?.bloodGroup, lastSavedProfile?.rhesusFactor);
+  const storedProfileFacts = [
+    {
+      label: 'Gestación',
+      value: lastSavedProfile?.gestationalAgeWeeks !== undefined
+        ? `${lastSavedProfile.gestationalAgeWeeks} sem.${lastSavedProfile.gestationalAgeDays ? ` + ${lastSavedProfile.gestationalAgeDays} d` : ''}`
+        : 'Sin registrar',
+    },
+    { label: 'Medidas al nacer', value: birthDetails || 'Sin registrar' },
+    {
+      label: 'Grupo sanguíneo y Rh',
+      value: storedBloodType === 'unknown' ? 'No indicado' : storedBloodType ?? 'Sin registrar',
+    },
+  ];
 
   function isSectionLocked(section: LockableProfileSection): boolean {
     return hasSectionData(lastSavedProfile, section) && !unlockedSections.has(section);
@@ -602,6 +636,7 @@ export function BabyProfileScreen({
       setName(storedProfile.profile.name);
       setNotes(storedProfile.profile.notes ?? '');
       setLastSavedProfile(storedProfile.profile);
+      setProfileOpen(true);
       setIsLifeStageUnlocked(false);
       setUnlockedSections(new Set());
       onSaved?.(storedProfile.id);
@@ -667,507 +702,477 @@ export function BabyProfileScreen({
           showsVerticalScrollIndicator={false}
         >
           {topContent}
-          <ScreenHero
-            eyebrow="Niduna"
-            subtitle="Su información importante, clara y cerca de toda la familia."
-            title="Perfil del bebé"
-          />
-
-          <View style={styles.photoCard}>
-            <View style={styles.photoMain}>
-              <Pressable
-                accessibilityLabel={photoUrl ? `Ampliar foto de ${name || 'bebé'}` : undefined}
-                accessibilityRole={photoUrl ? 'button' : undefined}
-                disabled={!photoUrl}
-                onPress={() => setIsPhotoViewerOpen(true)}
-                style={({ pressed }) => [
-                  styles.photoPlaceholder,
-                  pressed && photoUrl && styles.photoActionPressed,
-                ]}
-              >
-                {photoUrl ? (
-                  <Image
-                    contentFit="cover"
-                    source={{ uri: photoUrl }}
-                    style={styles.photoImage}
-                    transition={180}
-                  />
-                ) : (
-                  <AnimalAvatar
-                    accessibilityLabel={`Avatar de ${name || 'bebé'}`}
-                    size={64}
-                    variant={resolveBabyAvatar(avatarKey, sexAtBirth)}
-                  />
-                )}
-              </Pressable>
-              <View style={styles.photoCopy}>
-                <Text style={styles.photoTitle}>Foto del bebé</Text>
-                <Text style={styles.photoHint}>
-                  {isPhotoLoading
-                    ? 'Cargando la foto privada…'
-                    : 'Solo las personas autorizadas de la familia pueden verla.'}
+          <View style={[styles.profileOverview, wide && styles.profileOverviewWide]}>
+            <View style={styles.profileColumn}>
+              <View style={styles.profileHeading}>
+                <Text accessibilityRole="header" style={styles.profileTitle}>
+                  {lastSavedProfile ? `Perfil de ${lastSavedProfile.name}` : 'Perfil del bebé'}
                 </Text>
-                {canManageBabies ? (
-                  <View style={styles.photoActions}>
-                    <Pressable
-                      accessibilityRole="button"
-                      disabled={!storedBabyId}
-                      onPress={() => setIsAvatarPickerOpen(true)}
-                      style={({ pressed }) => [styles.photoAction, pressed && styles.photoActionPressed, !storedBabyId && styles.photoActionDisabled]}
-                    >
-                      <Sparkles color={colors.primaryPressed} size={16} />
-                      <Text style={styles.photoActionText}>Elegir animalito</Text>
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      disabled={isPhotoSaving || !storedBabyId}
-                      onPress={() => void handlePickPhoto()}
-                      style={({ pressed }) => [
-                        styles.photoAction,
-                        pressed && styles.photoActionPressed,
-                        (isPhotoSaving || !storedBabyId) && styles.photoActionDisabled,
-                      ]}
-                    >
-                      <Camera color={colors.primaryPressed} size={16} />
-                      <Text style={styles.photoActionText}>
-                        {isPhotoSaving
-                          ? 'Actualizando…'
-                          : photoUrl
-                            ? 'Cambiar foto'
-                            : 'Añadir foto'}
-                      </Text>
-                    </Pressable>
-                    {photoUrl ? (
-                      <Pressable
-                        accessibilityRole="button"
-                        disabled={isPhotoSaving}
-                        onPress={() => setIsConfirmingPhotoRemoval(true)}
-                        style={({ pressed }) => [
-                          styles.photoRemoveAction,
-                          pressed && styles.photoActionPressed,
-                        ]}
-                      >
-                        <Trash2 color={colors.error} size={15} />
-                        <Text style={styles.photoRemoveText}>Retirar foto</Text>
-                      </Pressable>
-                    ) : null}
-                  </View>
-                ) : null}
-                {canManageBabies && !storedBabyId ? (
-                  <Text style={styles.photoSaveFirst}>
-                    Guarda el perfil antes de añadir una foto.
+                {lastSavedProfile ? (
+                  <Text style={styles.profileStage}>
+                    {lastSavedProfile.lifeStage === 'born' ? 'Ya nació' : 'En camino'}
                   </Text>
                 ) : null}
               </View>
-              <View style={styles.privateBadge}>
-                <Text style={styles.privateBadgeText}>PRIVADA</Text>
+              <View style={styles.photoCard}>
+                <View style={styles.photoMain}>
+                  <Pressable
+                    accessibilityLabel={photoUrl ? `Ampliar foto de ${name || 'bebé'}` : undefined}
+                    accessibilityRole={photoUrl ? 'button' : undefined}
+                    disabled={!photoUrl}
+                    onPress={() => setIsPhotoViewerOpen(true)}
+                    style={({ pressed }) => [
+                      styles.photoPlaceholder,
+                      pressed && photoUrl && styles.photoActionPressed,
+                    ]}
+                  >
+                    {photoUrl ? (
+                      <Image
+                        contentFit="cover"
+                        source={{ uri: photoUrl }}
+                        style={styles.photoImage}
+                        transition={180}
+                      />
+                    ) : (
+                      <AnimalAvatar
+                        accessibilityLabel={`Avatar de ${name || 'bebé'}`}
+                        size={64}
+                        variant={resolveBabyAvatar(avatarKey, sexAtBirth)}
+                      />
+                    )}
+                  </Pressable>
+                  <View style={styles.photoCopy}>
+                    <Text style={styles.photoTitle}>Foto del bebé</Text>
+                    <Text style={styles.photoHint}>
+                      {isPhotoLoading
+                        ? 'Cargando la foto privada…'
+                        : 'Solo las personas autorizadas de la familia pueden verla.'}
+                    </Text>
+                    {canManageBabies ? (
+                      <View style={styles.photoActions}>
+                        <Pressable
+                          accessibilityRole="button"
+                          disabled={!storedBabyId}
+                          onPress={() => setIsAvatarPickerOpen(true)}
+                          style={({ pressed }) => [styles.photoAction, pressed && styles.photoActionPressed, !storedBabyId && styles.photoActionDisabled]}
+                        >
+                          <Sparkles color={colors.primaryPressed} size={16} />
+                          <Text style={styles.photoActionText}>Elegir animalito</Text>
+                        </Pressable>
+                        <Pressable
+                          accessibilityRole="button"
+                          disabled={isPhotoSaving || !storedBabyId}
+                          onPress={() => void handlePickPhoto()}
+                          style={({ pressed }) => [
+                            styles.photoAction,
+                            pressed && styles.photoActionPressed,
+                            (isPhotoSaving || !storedBabyId) && styles.photoActionDisabled,
+                          ]}
+                        >
+                          <Camera color={colors.primaryPressed} size={16} />
+                          <Text style={styles.photoActionText}>
+                            {isPhotoSaving
+                              ? 'Actualizando…'
+                              : photoUrl
+                                ? 'Cambiar foto'
+                                : 'Añadir foto'}
+                          </Text>
+                        </Pressable>
+                        {photoUrl ? (
+                          <Pressable
+                            accessibilityRole="button"
+                            disabled={isPhotoSaving}
+                            onPress={() => setIsConfirmingPhotoRemoval(true)}
+                            style={({ pressed }) => [
+                              styles.photoRemoveAction,
+                              pressed && styles.photoActionPressed,
+                            ]}
+                          >
+                            <Trash2 color={colors.error} size={15} />
+                            <Text style={styles.photoRemoveText}>Retirar foto</Text>
+                          </Pressable>
+                        ) : null}
+                      </View>
+                    ) : null}
+                    {canManageBabies && !storedBabyId ? (
+                      <Text style={styles.photoSaveFirst}>
+                        Guarda el perfil antes de añadir una foto.
+                      </Text>
+                    ) : null}
+                  </View>
+                  <View style={styles.privateBadge}>
+                    <Text style={styles.privateBadgeText}>PRIVADA</Text>
+                  </View>
+                </View>
+                {isConfirmingPhotoRemoval ? (
+                  <View style={styles.photoConfirmation}>
+                    <Text style={styles.confirmationTitle}>¿Retirar esta foto?</Text>
+                    <Text style={styles.confirmationText}>
+                      Dejará de estar disponible para toda la familia. Podrás añadir otra cuando quieras.
+                    </Text>
+                    <View style={styles.confirmationActions}>
+                      <Pressable
+                        accessibilityRole="button"
+                        disabled={isPhotoSaving}
+                        onPress={() => setIsConfirmingPhotoRemoval(false)}
+                        style={styles.confirmationCancel}
+                      >
+                        <Text style={styles.confirmationCancelText}>Cancelar</Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        disabled={isPhotoSaving}
+                        onPress={() => void handleRemovePhoto()}
+                        style={styles.confirmationAccept}
+                      >
+                        <Text style={styles.confirmationAcceptText}>
+                          {isPhotoSaving ? 'Retirando…' : 'Retirar foto'}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                ) : null}
+                {photoError ? (
+                  <Text accessibilityLiveRegion="polite" style={styles.photoError}>
+                    {photoError}
+                  </Text>
+                ) : null}
+              </View>
+
+              <AvatarPickerModal
+                current={resolveBabyAvatar(avatarKey, sexAtBirth)}
+                hasPhoto={Boolean(photoUrl)}
+                onClose={() => setIsAvatarPickerOpen(false)}
+                onPickPhoto={handlePickPhoto}
+                onSelect={handleSelectAvatar}
+                title="Elige su animalito"
+                variants={babyAvatarVariants}
+                visible={isAvatarPickerOpen}
+              />
+            </View>
+
+            {storedBabyId && resourceLinks.some(({ onPress }) => onPress) ? (
+              <View style={[styles.resources, wide && styles.resourcesWide]}>
+                <Text accessibilityRole="header" style={styles.resourceTitle}>Información del bebé</Text>
+                {resourceLinks.map(({ Icon, label, onPress, tone }) => onPress ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    key={label}
+                    onPress={onPress}
+                    style={({ pressed }) => [styles.documentsCard, pressed && styles.photoActionPressed]}
+                  >
+                    <View style={[styles.documentsIcon, tone]}>
+                      <Icon color={colors.text} size={20} />
+                    </View>
+                    <Text style={[styles.photoTitle, styles.photoCopy]}>{label}</Text>
+                    <ChevronRight color={colors.primaryPressed} size={18} />
+                  </Pressable>
+                ) : null)}
+              </View>
+            ) : null}
+          </View>
+
+          {lastSavedProfile ? (
+            <View style={styles.profileDetails}>
+              <View style={styles.profileDetailsHeading}>
+                <Text accessibilityRole="header" style={styles.resourceTitle}>Datos del perfil</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: isProfileOpen }}
+                  onPress={() => setProfileOpen((open) => !open)}
+                  style={({ pressed }) => [styles.photoAction, pressed && styles.photoActionPressed]}
+                >
+                  <Text style={styles.photoActionText}>
+                    {isProfileOpen ? 'Ocultar datos' : isReadOnly ? 'Ver datos' : 'Editar perfil'}
+                  </Text>
+                  <ChevronDown color={colors.primaryPressed} size={16} />
+                </Pressable>
+              </View>
+              <View style={styles.profileFacts}>
+                {storedProfileFacts.map(({ label, value }) => (
+                  <View key={label} style={styles.profileFact}>
+                    <Text style={styles.photoHint}>{label}</Text>
+                    <Text style={styles.photoTitle}>{value}</Text>
+                  </View>
+                ))}
               </View>
             </View>
-            {isConfirmingPhotoRemoval ? (
-              <View style={styles.photoConfirmation}>
-                <Text style={styles.confirmationTitle}>¿Retirar esta foto?</Text>
-                <Text style={styles.confirmationText}>
-                  Dejará de estar disponible para toda la familia. Podrás añadir otra cuando quieras.
-                </Text>
-                <View style={styles.confirmationActions}>
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={isPhotoSaving}
-                    onPress={() => setIsConfirmingPhotoRemoval(false)}
-                    style={styles.confirmationCancel}
-                  >
-                    <Text style={styles.confirmationCancelText}>Cancelar</Text>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={isPhotoSaving}
-                    onPress={() => void handleRemovePhoto()}
-                    style={styles.confirmationAccept}
-                  >
-                    <Text style={styles.confirmationAcceptText}>
-                      {isPhotoSaving ? 'Retirando…' : 'Retirar foto'}
-                    </Text>
-                  </Pressable>
+          ) : null}
+
+          {!lastSavedProfile || isProfileOpen ? (
+            <View style={styles.profileFields}>
+              {lastSavedProfile && !isReadOnly ? (
+                <View style={styles.fieldsProtectionLegend}>
+                  <Lock color={colors.textMuted} size={15} />
+                  <Text style={styles.fieldsProtectionLegendText}>
+                    Los datos guardados están protegidos. Toca el candado de una sección para editarlos.
+                  </Text>
+                </View>
+              ) : null}
+
+              <View style={[styles.section, styles.momentSection]}>
+                <SectionHeading
+                  accent={colors.butter}
+                  icon={Sun}
+                  lock={
+                    lastSavedProfile?.lifeStage === 'born'
+                      ? {
+                          isLocked: isBornLifeStageLocked,
+                          onToggle: isReadOnly
+                            ? undefined
+                            : () => setIsLifeStageUnlocked((value) => !value),
+                        }
+                      : undefined
+                  }
+                  title="Momento"
+                />
+                <SegmentedControl
+                  disabled={isReadOnly || isBornLifeStageLocked}
+                  onChange={(value) => {
+                    setLifeStage(value);
+                    setDate('');
+                    setHasReviewed(false);
+                  }}
+                  options={lifeStageOptions}
+                  value={lifeStage}
+                />
+              </View>
+
+              <View style={styles.section}>
+                <SectionHeading
+                  accent={colors.aquaSoft}
+                  icon={Heart}
+                  lock={getSectionLock('main')}
+                  title="Datos principales"
+                />
+                <ProfileField
+                  autoCapitalize="words"
+                  disabled={isReadOnly || isSectionLocked('main')}
+                  error={getError('name')}
+                  label="Nombre"
+                  onChangeText={setName}
+                  placeholder="Nombre del bebé"
+                  value={name}
+                />
+                <DatePickerField
+                  disabled={isReadOnly || isSectionLocked('main')}
+                  error={getError(lifeStage === 'expected' ? 'expectedDueDate' : 'birthDate')}
+                  label={lifeStage === 'expected' ? 'Fecha probable de parto' : 'Fecha de nacimiento'}
+                  maximumDate={lifeStage === 'born' ? dateToIso(new Date()) : undefined}
+                  onChange={setDate}
+                  value={date}
+                />
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.fieldLabel}>Sexo registrado al nacer</Text>
+                  <SegmentedControl
+                    disabled={isReadOnly || isSectionLocked('main')}
+                    onChange={setSexAtBirth}
+                    options={sexOptions}
+                    value={sexAtBirth}
+                  />
+                  <Text style={styles.fieldHint}>
+                    Es opcional y se utiliza únicamente cuando aporta contexto de salud.
+                  </Text>
                 </View>
               </View>
-            ) : null}
-            {photoError ? (
-              <Text accessibilityLiveRegion="polite" style={styles.photoError}>
-                {photoError}
-              </Text>
-            ) : null}
-          </View>
 
-          <AvatarPickerModal
-            current={resolveBabyAvatar(avatarKey, sexAtBirth)}
-            hasPhoto={Boolean(photoUrl)}
-            onClose={() => setIsAvatarPickerOpen(false)}
-            onPickPhoto={handlePickPhoto}
-            onSelect={handleSelectAvatar}
-            title="Elige su animalito"
-            variants={babyAvatarVariants}
-            visible={isAvatarPickerOpen}
-          />
-
-          {storedBabyId && onOpenDocuments ? (
-            <Pressable
-              accessibilityHint="Abre los documentos privados del bebé"
-              accessibilityRole="button"
-              onPress={onOpenDocuments}
-              style={({ pressed }) => [
-                styles.documentsCard,
-                pressed && styles.photoActionPressed,
-              ]}
-            >
-              <View style={styles.documentsIcon}>
-                <FileText color={colors.primaryPressed} size={24} />
-              </View>
-              <View style={styles.photoCopy}>
-                <Text style={styles.photoTitle}>Documentos del bebé</Text>
-                <Text style={styles.photoHint}>
-                  Guarda informes, autorizaciones y carnets para toda la familia.
+              <View style={styles.section}>
+                <SectionHeading
+                  accent={colors.lavenderSoft}
+                  icon={Sparkles}
+                  lock={getSectionLock('gestation')}
+                  optional
+                  title="Gestación"
+                />
+                <View style={styles.inlineFields}>
+                  <ProfileField
+                    disabled={isReadOnly || isSectionLocked('gestation')}
+                    error={getError('gestationalAgeWeeks')}
+                    keyboardType="number-pad"
+                    label="Semanas"
+                    maxLength={2}
+                    onChangeText={setGestationalWeeks}
+                    placeholder="40"
+                    value={gestationalWeeks}
+                  />
+                  <ProfileField
+                    disabled={isReadOnly || isSectionLocked('gestation')}
+                    error={getError('gestationalAgeDays')}
+                    keyboardType="number-pad"
+                    label="Días"
+                    maxLength={1}
+                    onChangeText={setGestationalDays}
+                    placeholder="0"
+                    value={gestationalDays}
+                  />
+                </View>
+                <Text style={styles.explainer}>
+                  Ayuda a calcular la edad corregida si el nacimiento fue prematuro.
                 </Text>
               </View>
-              <Text style={styles.documentsLink}>Abrir</Text>
-            </Pressable>
-          ) : null}
 
-          {storedBabyId && onOpenContacts ? (
-            <Pressable
-              accessibilityHint="Abre los contactos y lugares importantes del bebé"
-              accessibilityRole="button"
-              onPress={onOpenContacts}
-              style={({ pressed }) => [
-                styles.documentsCard,
-                pressed && styles.photoActionPressed,
-              ]}
-            >
-              <View style={styles.documentsIcon}>
-                <MapPinned color={colors.primaryPressed} size={24} />
-              </View>
-              <View style={styles.photoCopy}>
-                <Text style={styles.photoTitle}>Contactos importantes</Text>
-                <Text style={styles.photoHint}>
-                  Pediatra, hospital, farmacia y otros lugares útiles. Podrás compartir información con otras personas.
-                </Text>
-              </View>
-              <Text style={styles.documentsLink}>Abrir</Text>
-            </Pressable>
-          ) : null}
+              {lifeStage === 'born' ? (
+                <View style={styles.section}>
+                  <SectionHeading
+                    accent={colors.butterSoft}
+                    icon={MoveVertical}
+                    lock={getSectionLock('birthMeasurements')}
+                    optional
+                    title="Medidas al nacer"
+                  />
+                  <ProfileField
+                    disabled={isReadOnly || isSectionLocked('birthMeasurements')}
+                    error={getError('birthMeasurement')}
+                    keyboardType="decimal-pad"
+                    label="Peso"
+                    onChangeText={setWeightKilograms}
+                    placeholder="Ej. 3,250"
+                    trailing={<Text style={styles.unit}>kg</Text>}
+                    value={weightKilograms}
+                  />
+                  <View style={styles.inlineFields}>
+                    <ProfileField
+                      disabled={isReadOnly || isSectionLocked('birthMeasurements')}
+                      keyboardType="decimal-pad"
+                      label="Longitud"
+                      onChangeText={setLengthCentimeters}
+                      placeholder="50"
+                      trailing={<Text style={styles.unit}>cm</Text>}
+                      value={lengthCentimeters}
+                    />
+                    <ProfileField
+                      disabled={isReadOnly || isSectionLocked('birthMeasurements')}
+                      keyboardType="decimal-pad"
+                      label="Perímetro cefálico"
+                      onChangeText={setHeadCircumference}
+                      placeholder="35"
+                      trailing={<Text style={styles.unit}>cm</Text>}
+                      value={headCircumference}
+                    />
+                  </View>
+                </View>
+              ) : null}
 
-          {storedBabyId && onOpenExpenses ? (
-            <Pressable
-              accessibilityHint="Abre el registro familiar de gastos del bebé"
-              accessibilityRole="button"
-              onPress={onOpenExpenses}
-              style={({ pressed }) => [
-                styles.documentsCard,
-                pressed && styles.photoActionPressed,
-              ]}
-            >
-              <View style={styles.documentsIcon}>
-                <WalletCards color={colors.primaryPressed} size={24} />
-              </View>
-              <View style={styles.photoCopy}>
-                <Text style={styles.photoTitle}>Gastos del bebé</Text>
-                <Text style={styles.photoHint}>
-                  Registra compras y consulta cuánto habéis gastado por periodo.
-                </Text>
-              </View>
-              <Text style={styles.documentsLink}>Abrir</Text>
-            </Pressable>
-          ) : null}
-
-          {storedBabyId && onOpenMedications ? (
-            <Pressable
-              accessibilityHint="Abre el seguimiento de medicamentos y vitaminas"
-              accessibilityRole="button"
-              onPress={onOpenMedications}
-              style={({ pressed }) => [styles.documentsCard, pressed && styles.photoActionPressed]}
-            >
-              <View style={styles.documentsIcon}>
-                <Pill color={colors.primaryPressed} size={24} />
-              </View>
-              <View style={styles.photoCopy}>
-                <Text style={styles.photoTitle}>Medicamentos y vacunas</Text>
-                <Text style={styles.photoHint}>
-                  Consulta indicaciones y registra de forma segura cada administración.
-                </Text>
-              </View>
-              <Text style={styles.documentsLink}>Abrir</Text>
-            </Pressable>
-          ) : null}
-
-          {lastSavedProfile && !isReadOnly ? (
-            <View style={styles.fieldsProtectionLegend}>
-              <Lock color={colors.textMuted} size={15} />
-              <Text style={styles.fieldsProtectionLegendText}>
-                Los datos guardados están protegidos. Toca el candado de una sección para editarlos.
-              </Text>
-            </View>
-          ) : null}
-
-          <View style={[styles.section, styles.momentSection]}>
-            <SectionHeading
-              accent={colors.butter}
-              icon={Sun}
-              lock={
-                lastSavedProfile?.lifeStage === 'born'
-                  ? {
-                      isLocked: isBornLifeStageLocked,
-                      onToggle: isReadOnly
-                        ? undefined
-                        : () => setIsLifeStageUnlocked((value) => !value),
-                    }
-                  : undefined
-              }
-              title="Momento"
-            />
-            <SegmentedControl
-              disabled={isReadOnly || isBornLifeStageLocked}
-              onChange={(value) => {
-                setLifeStage(value);
-                setDate('');
-                setHasReviewed(false);
-              }}
-              options={lifeStageOptions}
-              value={lifeStage}
-            />
-          </View>
-
-          <View style={styles.section}>
-            <SectionHeading
-              accent={colors.aquaSoft}
-              icon={Heart}
-              lock={getSectionLock('main')}
-              title="Datos principales"
-            />
-            <ProfileField
-              autoCapitalize="words"
-              disabled={isReadOnly || isSectionLocked('main')}
-              error={getError('name')}
-              label="Nombre"
-              onChangeText={setName}
-              placeholder="Nombre del bebé"
-              value={name}
-            />
-            <DatePickerField
-              disabled={isReadOnly || isSectionLocked('main')}
-              error={getError(lifeStage === 'expected' ? 'expectedDueDate' : 'birthDate')}
-              label={lifeStage === 'expected' ? 'Fecha probable de parto' : 'Fecha de nacimiento'}
-              maximumDate={lifeStage === 'born' ? dateToIso(new Date()) : undefined}
-              onChange={setDate}
-              value={date}
-            />
-            <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>Sexo registrado al nacer</Text>
-              <SegmentedControl
-                disabled={isReadOnly || isSectionLocked('main')}
-                onChange={setSexAtBirth}
-                options={sexOptions}
-                value={sexAtBirth}
-              />
-              <Text style={styles.fieldHint}>
-                Es opcional y se utiliza únicamente cuando aporta contexto de salud.
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.section}>
-            <SectionHeading
-              accent={colors.lavenderSoft}
-              icon={Sparkles}
-              lock={getSectionLock('gestation')}
-              optional
-              title="Gestación"
-            />
-            <View style={styles.inlineFields}>
-              <ProfileField
-                disabled={isReadOnly || isSectionLocked('gestation')}
-                error={getError('gestationalAgeWeeks')}
-                keyboardType="number-pad"
-                label="Semanas"
-                maxLength={2}
-                onChangeText={setGestationalWeeks}
-                placeholder="40"
-                value={gestationalWeeks}
-              />
-              <ProfileField
-                disabled={isReadOnly || isSectionLocked('gestation')}
-                error={getError('gestationalAgeDays')}
-                keyboardType="number-pad"
-                label="Días"
-                maxLength={1}
-                onChangeText={setGestationalDays}
-                placeholder="0"
-                value={gestationalDays}
-              />
-            </View>
-            <Text style={styles.explainer}>
-              Ayuda a calcular la edad corregida si el nacimiento fue prematuro.
-            </Text>
-          </View>
-
-          {lifeStage === 'born' ? (
-            <View style={styles.section}>
-              <SectionHeading
-                accent={colors.butterSoft}
-                icon={MoveVertical}
-                lock={getSectionLock('birthMeasurements')}
-                optional
-                title="Medidas al nacer"
-              />
-              <ProfileField
-                disabled={isReadOnly || isSectionLocked('birthMeasurements')}
-                error={getError('birthMeasurement')}
-                keyboardType="decimal-pad"
-                label="Peso"
-                onChangeText={setWeightKilograms}
-                placeholder="Ej. 3,250"
-                trailing={<Text style={styles.unit}>kg</Text>}
-                value={weightKilograms}
-              />
-              <View style={styles.inlineFields}>
-                <ProfileField
-                  disabled={isReadOnly || isSectionLocked('birthMeasurements')}
-                  keyboardType="decimal-pad"
-                  label="Longitud"
-                  onChangeText={setLengthCentimeters}
-                  placeholder="50"
-                  trailing={<Text style={styles.unit}>cm</Text>}
-                  value={lengthCentimeters}
+              <View style={styles.section}>
+                <SectionHeading
+                  accent={colors.peach}
+                  icon={Plus}
+                  lock={getSectionLock('health')}
+                  optional
+                  title="Información de salud"
+                />
+                <SelectField
+                  disabled={isReadOnly || isSectionLocked('health')}
+                  eyebrow="INFORMACIÓN DE SALUD"
+                  hint="No lo deduzcas. Déjalo vacío si no aparece en documentación clínica."
+                  label="Grupo sanguíneo y Rh"
+                  onChange={setBloodType}
+                  options={bloodTypeOptions}
+                  placeholder="Seleccionar si consta"
+                  title="Grupo sanguíneo y Rh"
+                  value={bloodType}
                 />
                 <ProfileField
-                  disabled={isReadOnly || isSectionLocked('birthMeasurements')}
-                  keyboardType="decimal-pad"
-                  label="Perímetro cefálico"
-                  onChangeText={setHeadCircumference}
-                  placeholder="35"
-                  trailing={<Text style={styles.unit}>cm</Text>}
-                  value={headCircumference}
+                  disabled={isReadOnly || isSectionLocked('health')}
+                  label="Observaciones"
+                  multiline
+                  numberOfLines={4}
+                  onChangeText={setNotes}
+                  placeholder="Información que ayude a la familia a cuidar mejor"
+                  style={styles.notesInput}
+                  textAlignVertical="top"
+                  value={notes}
                 />
               </View>
-            </View>
-          ) : null}
 
-          <View style={styles.section}>
-            <SectionHeading
-              accent={colors.peach}
-              icon={Plus}
-              lock={getSectionLock('health')}
-              optional
-              title="Información de salud"
-            />
-            <SelectField
-              disabled={isReadOnly || isSectionLocked('health')}
-              eyebrow="INFORMACIÓN DE SALUD"
-              hint="No lo deduzcas. Déjalo vacío si no aparece en documentación clínica."
-              label="Grupo sanguíneo y Rh"
-              onChange={setBloodType}
-              options={bloodTypeOptions}
-              placeholder="Seleccionar si consta"
-              title="Grupo sanguíneo y Rh"
-              value={bloodType}
-            />
-            <ProfileField
-              disabled={isReadOnly || isSectionLocked('health')}
-              label="Observaciones"
-              multiline
-              numberOfLines={4}
-              onChangeText={setNotes}
-              placeholder="Información que ayude a la familia a cuidar mejor"
-              style={styles.notesInput}
-              textAlignVertical="top"
-              value={notes}
-            />
-          </View>
+              <View style={styles.privacyNotice}>
+                <View style={styles.privacyIcon}>
+                  <HeartHandshake color={colors.primary} size={20} />
+                </View>
+                <View style={styles.privacyCopy}>
+                  <Text style={styles.privacyTitle}>Privado para tu familia</Text>
+                  <Text style={styles.privacyText}>
+                    Cada persona necesitará una invitación y tendrá permisos propios.
+                  </Text>
+                </View>
+              </View>
 
-          <View style={styles.privacyNotice}>
-            <View style={styles.privacyIcon}>
-              <HeartHandshake color={colors.primary} size={20} />
-            </View>
-            <View style={styles.privacyCopy}>
-              <Text style={styles.privacyTitle}>Privado para tu familia</Text>
-              <Text style={styles.privacyText}>
-                Cada persona necesitará una invitación y tendrá permisos propios.
-              </Text>
-            </View>
-          </View>
-
-          <Pressable
-            accessibilityRole="button"
-            disabled={isSaving || isReadOnly || (!hasUnsavedChanges && Boolean(storedBabyId))}
-            onPress={() => void handleSave()}
-            style={({ pressed }) => [
-              styles.primaryButton,
-              pressed && styles.primaryButtonPressed,
-              (isSaving || isReadOnly || (!hasUnsavedChanges && Boolean(storedBabyId))) &&
-                styles.primaryButtonDisabled,
-            ]}
-          >
-            <Text style={styles.primaryButtonText}>
-              {isSaving
-                ? 'Guardando…'
-                : isReadOnly
-                  ? 'Sin permisos para editar'
-                  : !hasUnsavedChanges && storedBabyId
-                    ? 'Perfil al día'
-                    : storedBabyId
-                      ? 'Guardar cambios'
-                      : 'Guardar perfil'}
-            </Text>
-          </Pressable>
-          {hasReviewed || saveError || isSaved ? (
-            <View
-              accessibilityLiveRegion="polite"
-              style={[
-                styles.reviewNotice,
-                (isSaved || isValid) && !saveError
-                  ? styles.reviewNoticeSuccess
-                  : styles.reviewNoticeError,
-              ]}
-            >
-              <View
-                style={[
-                  styles.reviewMark,
-                  (isSaved || isValid) &&
-                    !saveError &&
-                    styles.reviewMarkSuccess,
+              <Pressable
+                accessibilityRole="button"
+                disabled={isSaving || isReadOnly || (!hasUnsavedChanges && Boolean(storedBabyId))}
+                onPress={() => void handleSave()}
+                style={({ pressed }) => [
+                  styles.primaryButton,
+                  pressed && styles.primaryButtonPressed,
+                  (isSaving || isReadOnly || (!hasUnsavedChanges && Boolean(storedBabyId))) &&
+                    styles.primaryButtonDisabled,
                 ]}
               >
-                <Text
+                <Text style={styles.primaryButtonText}>
+                  {isSaving
+                    ? 'Guardando…'
+                    : isReadOnly
+                      ? 'Sin permisos para editar'
+                      : !hasUnsavedChanges && storedBabyId
+                        ? 'Perfil al día'
+                        : storedBabyId
+                          ? 'Guardar cambios'
+                          : 'Guardar perfil'}
+                </Text>
+              </Pressable>
+              {hasReviewed || saveError || isSaved ? (
+                <View
+                  accessibilityLiveRegion="polite"
                   style={[
-                    styles.reviewMarkText,
-                    (isSaved || isValid) &&
-                      !saveError &&
-                      styles.reviewMarkTextSuccess,
+                    styles.reviewNotice,
+                    (isSaved || isValid) && !saveError
+                      ? styles.reviewNoticeSuccess
+                      : styles.reviewNoticeError,
                   ]}
                 >
-                  {(isSaved || isValid) && !saveError
-                    ? '✓'
-                    : validationErrors.length || '!'}
-                </Text>
-              </View>
-              <View style={styles.reviewCopy}>
-                <Text style={styles.reviewTitle}>
-                  {saveError
-                    ? 'No pudimos guardar el perfil'
-                    : isSaved
-                      ? 'Perfil guardado'
-                      : isValid
-                        ? 'Datos listos para guardar'
-                        : 'Hay datos que necesitan revisión'}
-                </Text>
-                <Text style={styles.reviewText}>
-                  {saveError
-                    ? 'Tus cambios siguen en pantalla. Revisa la conexión y vuelve a intentarlo.'
-                    : isSaved
-                      ? 'La información está protegida y disponible cuando vuelvas a entrar.'
-                      : isValid
-                        ? 'Pulsa guardar para conservar los cambios de forma segura.'
-                        : 'Los campos marcados indican exactamente qué debes corregir.'}
-                </Text>
-              </View>
+                  <View
+                    style={[
+                      styles.reviewMark,
+                      (isSaved || isValid) &&
+                        !saveError &&
+                        styles.reviewMarkSuccess,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.reviewMarkText,
+                        (isSaved || isValid) &&
+                          !saveError &&
+                          styles.reviewMarkTextSuccess,
+                      ]}
+                    >
+                      {(isSaved || isValid) && !saveError
+                        ? '✓'
+                        : validationErrors.length || '!'}
+                    </Text>
+                  </View>
+                  <View style={styles.reviewCopy}>
+                    <Text style={styles.reviewTitle}>
+                      {saveError
+                        ? 'No pudimos guardar el perfil'
+                        : isSaved
+                          ? 'Perfil guardado'
+                          : isValid
+                            ? 'Datos listos para guardar'
+                            : 'Hay datos que necesitan revisión'}
+                    </Text>
+                    <Text style={styles.reviewText}>
+                      {saveError
+                        ? 'Tus cambios siguen en pantalla. Revisa la conexión y vuelve a intentarlo.'
+                        : isSaved
+                          ? 'La información está protegida y disponible cuando vuelvas a entrar.'
+                          : isValid
+                            ? 'Pulsa guardar para conservar los cambios de forma segura.'
+                            : 'Los campos marcados indican exactamente qué debes corregir.'}
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
             </View>
           ) : null}
           {storedBabyId && onUnfollow ? (
@@ -1309,13 +1314,38 @@ const styles = createThemedStyleSheet((colors) => ({
   safeArea: { backgroundColor: colors.background, flex: 1 },
   content: {
     alignSelf: 'center',
-    gap: spacing.xl,
+    gap: spacing.lg,
     maxWidth: 920,
     paddingBottom: appScreenContentBottomPadding,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
     width: '100%',
   },
+  profileOverview: { gap: spacing.md },
+  profileOverviewWide: { alignItems: 'flex-start', flexDirection: 'row' },
+  profileColumn: { flex: 1, gap: spacing.md, minWidth: 0 },
+  profileHeading: { gap: spacing.xs },
+  profileTitle: { color: colors.text, fontSize: 26, fontWeight: '900' },
+  profileStage: { color: colors.primaryPressed, fontSize: 13, fontWeight: '800' },
+  profileDetails: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    gap: spacing.md,
+    padding: spacing.lg,
+  },
+  profileDetailsHeading: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'space-between' },
+  profileFacts: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  profileFact: { backgroundColor: colors.surfaceMuted, borderRadius: radius.md, flexBasis: 140, flexGrow: 1, gap: spacing.xs, padding: spacing.sm },
+  profileFields: { gap: spacing.lg },
+  resources: { gap: spacing.sm },
+  resourcesWide: { flex: 1, minWidth: 0 },
+  resourceTitle: { color: colors.text, fontSize: 18, fontWeight: '900' },
+  documentsTone: { backgroundColor: colors.aquaSoft },
+  contactsTone: { backgroundColor: colors.butterSoft },
+  expensesTone: { backgroundColor: colors.peach },
+  medicationTone: { backgroundColor: colors.lavenderSoft },
   photoCard: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
@@ -1339,7 +1369,7 @@ const styles = createThemedStyleSheet((colors) => ({
     width: 56,
   },
   photoImage: { height: '100%', width: '100%' },
-  photoCopy: { flex: 1 },
+  photoCopy: { flex: 1, minWidth: 0 },
   photoTitle: { color: colors.text, fontSize: 15, fontWeight: '800' },
   photoHint: { color: colors.textMuted, fontSize: 12, lineHeight: 17, marginTop: 2 },
   privateBadge: {
@@ -1362,7 +1392,7 @@ const styles = createThemedStyleSheet((colors) => ({
     borderRadius: radius.pill,
     flexDirection: 'row',
     gap: spacing.xs,
-    minHeight: 36,
+    minHeight: 48,
     paddingHorizontal: spacing.md,
   },
   photoActionPressed: { opacity: 0.7 },
@@ -1386,27 +1416,22 @@ const styles = createThemedStyleSheet((colors) => ({
   photoError: { color: colors.error, fontSize: 12, lineHeight: 17 },
   documentsCard: {
     alignItems: 'center',
-    backgroundColor: colors.aquaSoft,
+    backgroundColor: colors.surface,
     borderColor: colors.border,
     borderRadius: radius.lg,
     borderWidth: 1,
     flexDirection: 'row',
     gap: spacing.md,
-    minHeight: 82,
-    padding: spacing.lg,
+    minHeight: 56,
+    padding: spacing.sm,
   },
   documentsIcon: {
     alignItems: 'center',
     backgroundColor: colors.surface,
     borderRadius: radius.md,
-    height: 48,
+    height: 40,
     justifyContent: 'center',
-    width: 48,
-  },
-  documentsLink: {
-    color: colors.primaryPressed,
-    fontSize: 13,
-    fontWeight: '900',
+    width: 40,
   },
   photoViewerRoot: {
     backgroundColor: 'rgba(12, 18, 40, 0.96)',

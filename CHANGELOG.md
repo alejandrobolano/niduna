@@ -7,6 +7,8 @@ versión correspondiente.
 
 ## Unreleased
 
+- Da prioridad al historial de Registro y deja sus filtros, el resumen y las exportaciones a mano. En Bebé, separa la vista del perfil de su edición y hace visibles los accesos a Documentos, Contactos, Gastos y Medicamentos.
+
 - Muestra Historias antes de Registrar ahora en móvil, mantiene el acceso flotante cuando los botones de registro quedan fuera de vista y alinea el avatar con el borde de la cabecera.
 - Mantiene juntos el estado en directo y el botón de actualizar.
 - Añade enlaces directos a Relevo, Registro, Bebé, Familia y sus apartados, manteniendo los enlaces anteriores.
