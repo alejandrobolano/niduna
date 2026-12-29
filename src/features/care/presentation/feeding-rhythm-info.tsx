@@ -50,7 +50,15 @@ export function FeedingRhythmInfo({
 
   return (
     <>
-      <View style={styles.accessory}>
+      <View style={styles.summary}>
+        <Clock3 color={colors.primaryPressed} size={20} />
+        <View style={styles.summaryCopy}>
+          <Text style={styles.summaryTitle}>Próxima toma estimada</Text>
+          <Text style={styles.summaryDetail}>
+            {hasPassed ? 'Podría tocar pronto' : rangeLabel}
+            {' · Promedio: '}{formatFeedingInterval(estimate.averageIntervalMinutes)}
+          </Text>
+        </View>
         {!discovered ? <Text style={styles.newLabel}>Nuevo</Text> : null}
         <Pressable
           accessibilityHint="Muestra el ritmo estimado de las tomas"
@@ -62,7 +70,7 @@ export function FeedingRhythmInfo({
             pressed && styles.pressed,
           ]}
         >
-          <Info color={colors.coral} size={17} />
+          <Info color={colors.primaryPressed} size={19} />
         </Pressable>
       </View>
 
@@ -99,12 +107,18 @@ export function FeedingRhythmInfo({
 }
 
 const styles = createThemedStyleSheet((colors) => ({
-  accessory: {
+  summary: {
     alignItems: 'center',
+    backgroundColor: colors.aquaSoft,
+    borderRadius: radius.md,
     flexDirection: 'row',
-    gap: spacing.xs,
-    marginLeft: 'auto',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
   },
+  summaryCopy: { flex: 1, gap: spacing.xs },
+  summaryTitle: { color: colors.text, fontSize: 14, fontWeight: '800' },
+  summaryDetail: { color: colors.textMuted, fontSize: 13, lineHeight: 18 },
   newLabel: {
     backgroundColor: colors.coral,
     borderRadius: radius.pill,
@@ -118,11 +132,11 @@ const styles = createThemedStyleSheet((colors) => ({
   },
   infoButton: {
     alignItems: 'center',
-    backgroundColor: `${colors.coral}1F`,
+    backgroundColor: colors.surface,
     borderRadius: 999,
-    height: 32,
+    height: 44,
     justifyContent: 'center',
-    width: 32,
+    width: 44,
   },
   pressed: { opacity: 0.7, transform: [{ scale: 0.96 }] },
   details: { gap: spacing.sm },

@@ -7,6 +7,8 @@ versión correspondiente.
 
 ## Unreleased
 
+- Reorganiza Relevo en claro y oscuro para consultar de un vistazo la alimentación, el pañal, el sueño y las medidas, con la próxima toma estimada y los accesos de registro a mano.
+
 - Permite consultar, sincronizar y desconectar Google Calendar y cambiar la conservación del evento desde la app nativa, igual que en web.
 - Permite vincular Google Calendar desde la app nativa y muestra en el evento el intervalo promedio entre tomas que usa Relevo.
 

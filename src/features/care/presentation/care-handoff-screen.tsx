@@ -1,6 +1,6 @@
 import {
   BabyIcon,
-  Check,
+  ChevronDown,
   CloudSun,
   Milk,
   Moon,
@@ -132,35 +132,36 @@ interface CareHandoffScreenProps {
 }
 
 interface SummaryCardProps {
-  accessory?: ReactNode;
   accent: string;
-  detail: string;
+  detail?: string;
   icon: LucideIcon;
   title: string;
   value: string;
 }
 
 function SummaryCard({
-  accessory,
   accent,
   detail,
   icon: Icon,
   title,
   value,
-}: SummaryCardProps) {
+  columns,
+}: SummaryCardProps & { columns: number }) {
   return (
-    <View style={[styles.summaryCard, { borderTopColor: accent }]}>
+    <View style={[styles.summaryCard, {
+      backgroundColor: `${accent}18`,
+      flexBasis: columns === 4 ? '22%' : columns === 2 ? '45%' : '100%',
+    }]}>
       <View style={styles.summaryHeading}>
         <View
           style={[styles.summaryIconBadge, { backgroundColor: `${accent}22` }]}
         >
           <Icon color={accent} size={16} />
         </View>
-        <Text numberOfLines={1} style={styles.summaryTitle}>{title}</Text>
-        {accessory}
+        <Text style={styles.summaryTitle}>{title}</Text>
       </View>
       <Text style={styles.summaryValue}>{value}</Text>
-      <Text style={styles.summaryDetail}>{detail}</Text>
+      {detail ? <Text style={styles.summaryDetail}>{detail}</Text> : null}
     </View>
   );
 }
@@ -387,175 +388,69 @@ function TimelineEvent({
 }
 
 function QuickActionsSection({
-  compact = false,
   isSleeping,
   onAction,
   onOpenExpenses,
   onOpenMedications,
 }: {
-  compact?: boolean;
   isSleeping: boolean;
   onAction: (action: CareAction) => void;
   onOpenExpenses: () => void;
   onOpenMedications: () => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const primaryActions = [
+    { label: 'Alimentación', Icon: Milk, tone: styles.feedingAction, onPress: () => onAction('feeding') },
+    { label: 'Pañal', Icon: BabyIcon, tone: styles.diaperAction, onPress: () => onAction('diaper') },
+    { label: isSleeping ? 'Despertó' : 'Se durmió', Icon: Moon, tone: styles.sleepAction, onPress: () => onAction('sleep') },
+  ];
+  const secondaryActions = [
+    { label: 'Registrar medidas', Icon: Scale, onPress: () => onAction('measurement') },
+    { label: 'Añadir nota', Icon: NotebookPen, onPress: () => onAction('note') },
+    { label: 'Añadir gasto', Icon: ReceiptText, onPress: onOpenExpenses },
+    { label: 'Medicamentos y vacunas', Icon: Pill, onPress: onOpenMedications },
+  ];
+
   return (
-    <View style={styles.quickActionsSection}>
-      <View>
-        <Text style={styles.sectionTitle}>Registrar ahora</Text>
-        <Text style={styles.sectionSubtitle}>
-          Dos toques y queda compartido con la familia.
-        </Text>
-      </View>
-      <View style={[styles.actions, compact && styles.actionsCompact]}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => onAction('feeding')}
-          style={({ pressed }) => [
-            styles.actionButton,
-            styles.feedingAction,
-            compact && styles.primaryActionCompact,
-            pressed && styles.actionPressed,
-          ]}
-        >
-          <Milk color={colors.text} size={20} />
-          <Text
-            numberOfLines={1}
-            style={[styles.actionLabel, compact && styles.actionLabelCompact]}
-          >
-            Alimentación
-          </Text>
-          <View style={styles.actionArrow}>
-            <Plus color={colors.text} size={18} />
-          </View>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => onAction('diaper')}
-          style={({ pressed }) => [
-            styles.actionButton,
-            styles.diaperAction,
-            compact && styles.primaryActionCompact,
-            pressed && styles.actionPressed,
-          ]}
-        >
-          <BabyIcon color={colors.text} size={20} />
-          <Text
-            numberOfLines={1}
-            style={[styles.actionLabel, compact && styles.actionLabelCompact]}
-          >
-            Pañal
-          </Text>
-          <View style={styles.actionArrow}>
-            <Plus color={colors.text} size={18} />
-          </View>
-        </Pressable>
-        {!compact ? (
+    <View style={styles.panel}>
+      <Text accessibilityRole="header" style={styles.sectionTitle}>Registrar ahora</Text>
+      <View style={styles.actions}>
+        {primaryActions.map(({ label, Icon, tone, onPress }) => (
           <Pressable
+            key={label}
             accessibilityRole="button"
-            onPress={() => onAction('sleep')}
-            style={({ pressed }) => [
-              styles.actionButton,
-              styles.sleepAction,
-              pressed && styles.actionPressed,
-            ]}
+            onPress={onPress}
+            style={({ pressed }) => [styles.actionButton, tone, pressed && styles.actionPressed]}
           >
-            <Moon color={colors.text} size={20} />
-            <Text style={styles.actionLabel}>
-              {isSleeping ? 'Despertó' : 'Se durmió'}
-            </Text>
-            <View style={styles.actionArrow}>
-              {isSleeping ? (
-                <Check color={colors.text} size={18} />
-              ) : (
-                <Plus color={colors.text} size={18} />
-              )}
-            </View>
+            <Icon color={colors.text} size={18} />
+            <Text style={styles.actionLabel}>{label}</Text>
           </Pressable>
-        ) : null}
+        ))}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          onPress={() => setExpanded(!expanded)}
+          style={({ pressed }) => [styles.actionButton, styles.moreAction, pressed && styles.actionPressed]}
+        >
+          <Text style={styles.actionLabel}>Más cuidados</Text>
+          <ChevronDown color={colors.textMuted} size={16} style={expanded && styles.expandedChevron} />
+        </Pressable>
       </View>
-      <ScrollView
-        contentContainerStyle={[
-          styles.secondaryActions,
-          compact && styles.secondaryActionsCompact,
-        ]}
-        horizontal={compact}
-        showsHorizontalScrollIndicator={false}
-        style={compact ? styles.secondaryActionsScroller : undefined}
-      >
-        {compact ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => onAction('sleep')}
-            style={({ pressed }) => [
-              styles.secondaryAction,
-              styles.secondaryActionCompact,
-              pressed && styles.actionPressed,
-            ]}
-          >
-            <Moon color={colors.lavender} size={18} />
-            <Text style={styles.secondaryActionLabel}>
-              {isSleeping ? 'Despertó' : 'Dormir'}
-            </Text>
-          </Pressable>
-        ) : null}
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => onAction('measurement')}
-          style={({ pressed }) => [
-            styles.secondaryAction,
-            compact && styles.secondaryActionCompact,
-            pressed && styles.actionPressed,
-          ]}
-        >
-          <Scale color={colors.primaryPressed} size={17} />
-          <Text style={styles.secondaryActionLabel}>
-            {compact ? 'Medidas' : 'Registrar medidas'}
-          </Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => onAction('note')}
-          style={({ pressed }) => [
-            styles.secondaryAction,
-            compact && styles.secondaryActionCompact,
-            pressed && styles.actionPressed,
-          ]}
-        >
-          <NotebookPen color={colors.primaryPressed} size={17} />
-          <Text style={styles.secondaryActionLabel}>
-            {compact ? 'Nota' : 'Añadir nota'}
-          </Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={onOpenExpenses}
-          style={({ pressed }) => [
-            styles.secondaryAction,
-            compact && styles.secondaryActionCompact,
-            pressed && styles.actionPressed,
-          ]}
-        >
-          <ReceiptText color={colors.primaryPressed} size={17} />
-          <Text style={styles.secondaryActionLabel}>
-            {compact ? 'Gasto' : 'Añadir gasto'}
-          </Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={onOpenMedications}
-          style={({ pressed }) => [
-            styles.secondaryAction,
-            compact && styles.secondaryActionCompact,
-            pressed && styles.actionPressed,
-          ]}
-        >
-          <Pill color={colors.primaryPressed} size={17} />
-          <Text style={styles.secondaryActionLabel}>
-            {compact ? 'Medicación' : 'Medicamentos y vacunas'}
-          </Text>
-        </Pressable>
-      </ScrollView>
+      {expanded ? (
+        <View style={styles.actions}>
+          {secondaryActions.map(({ label, Icon, onPress }) => (
+            <Pressable
+              key={label}
+              accessibilityRole="button"
+              onPress={onPress}
+              style={({ pressed }) => [styles.actionButton, styles.moreAction, pressed && styles.actionPressed]}
+            >
+              <Icon color={colors.primaryPressed} size={18} />
+              <Text style={styles.actionLabel}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -705,10 +600,12 @@ function DashboardContent({
   userId: string;
 }) {
   const { unit: feedingVolumeUnit } = useFeedingVolumePreference();
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const dashboardOffset = useRef(0);
   const quickActionsLocalLayout = useRef<LayoutRectangle | null>(null);
-  const isCompact = width < 640;
+  const wide = width >= 900;
+  const summaryColumns = width < 360 || fontScale >= 1.5 ? 1 : width < 760 ? 2 : 4;
+  const dashboardSectionsOffset = useRef(0);
   const snapshot = useMemo(
     () => getCareSnapshot(dashboard.events),
     [dashboard.events],
@@ -739,7 +636,7 @@ function DashboardContent({
 
     onQuickActionsLayout?.({
       ...layout,
-      y: dashboardOffset.current + layout.y,
+      y: dashboardOffset.current + dashboardSectionsOffset.current + layout.y,
     });
   }
 
@@ -780,20 +677,10 @@ function DashboardContent({
     >
       <ScreenHero
         eyebrow="Relevo familiar"
-        subtitle={
-          isExpected
-            ? 'Aquí tendréis lo esencial para coordinar los cuidados desde el primer día.'
-            : ageLabel
-              ? `Qué alegría tener a ${dashboard.baby.name} ya con ${ageLabel} de vida.`
-              : 'Lo esencial para continuar los cuidados sin depender de la memoria.'
-        }
-        title={
-          isExpected
-            ? `Preparando el relevo de ${dashboard.baby.name}`
-            : `Así está ${dashboard.baby.name}`
-        }
+        subtitle={ageLabel ? `${ageLabel} de vida` : 'Cuidados compartidos en familia.'}
+        title={`Así está ${dashboard.baby.name}`}
       >
-        {!isExpected && weightProgress ? (
+        {weightProgress ? (
           <View style={styles.weightProgress}>
             <View style={styles.weightProgressIcon}>
               <Scale color={colors.primaryPressed} size={17} />
@@ -811,124 +698,92 @@ function DashboardContent({
         ) : null}
       </ScreenHero>
 
-      {!isExpected && dashboard.canRecord ? (
-        <View
-          onLayout={(event) => {
-            quickActionsLocalLayout.current = event.nativeEvent.layout;
-            reportQuickActionsLayout();
-          }}
-        >
-          <QuickActionsSection
-            compact={isCompact}
-            isSleeping={Boolean(openSleep)}
-            onAction={onAction}
-            onOpenExpenses={onOpenExpenses}
-            onOpenMedications={onOpenMedications}
+      <View style={styles.overview}>
+        <Text accessibilityRole="header" style={styles.sectionTitle}>De un vistazo</Text>
+        <View style={styles.summaryGrid}>
+          <SummaryCard
+            accent={colors.coral}
+            columns={summaryColumns}
+            detail={feeding ? getFeedingDetail(feeding, feedingVolumeUnit) : undefined}
+            icon={Milk}
+            title="Última alimentación"
+            value={
+              feeding
+                ? formatCareEventRecency(feeding.occurredAt, now)
+                : 'Aún no hay tomas'
+            }
+          />
+          <SummaryCard
+            accent={colors.butter}
+            columns={summaryColumns}
+            detail={diaper ? diaperLabels[diaper.condition] : undefined}
+            icon={BabyIcon}
+            title="Último pañal"
+            value={
+              diaper
+                ? formatCareEventRecency(diaper.occurredAt, now)
+                : 'Aún no hay pañales'
+            }
+          />
+          <SummaryCard
+            accent={colors.lavender}
+            columns={summaryColumns}
+            detail={
+              openSleep
+                ? `Desde ${formatCareEventRecency(
+                    openSleep.occurredAt,
+                    now,
+                  ).toLowerCase()}`
+                : finishedSleep?.endedAt
+                  ? `Duró ${formatCareDuration(
+                      getDurationMinutes(
+                        finishedSleep.occurredAt,
+                        finishedSleep.endedAt,
+                      ),
+                    )}`
+                  : undefined
+            }
+            icon={Moon}
+            title="Sueño"
+            value={
+              openSleep
+                ? 'Durmiendo ahora'
+                : finishedSleep?.endedAt
+                  ? formatCareEventRecency(finishedSleep.endedAt, now)
+                  : 'Aún no hay registros de sueño'
+            }
+          />
+          <SummaryCard
+            accent={colors.aqua}
+            columns={summaryColumns}
+            detail={
+              measurement
+                ? getMeasurementDetail(measurement)
+                : undefined
+            }
+            icon={Scale}
+            title="Últimas medidas"
+            value={
+              measurement?.weightGrams !== undefined
+                ? formatWeight(measurement.weightGrams)
+                : measurement
+                  ? formatCareEventRecency(measurement.occurredAt, now)
+                  : 'Aún no hay medidas'
+            }
           />
         </View>
-      ) : null}
-
-      {storiesContent}
-
-      <View style={styles.summaryGrid}>
-        <SummaryCard
-          accessory={feedingRhythmEstimate ? (
-            <FeedingRhythmInfo
-              babyId={dashboard.baby.id}
-              estimate={feedingRhythmEstimate}
-              now={now}
-              userId={userId}
-            />
-          ) : undefined}
-          accent={colors.coral}
-          detail={feeding ? getFeedingDetail(feeding, feedingVolumeUnit) : 'Todavía sin registros'}
-          icon={Milk}
-          title="Última alimentación"
-          value={
-            feeding
-              ? formatCareEventRecency(feeding.occurredAt, now)
-              : 'Sin datos'
-          }
-        />
-        <SummaryCard
-          accent={colors.butter}
-          detail={diaper ? diaperLabels[diaper.condition] : 'Todavía sin registros'}
-          icon={BabyIcon}
-          title="Último pañal"
-          value={
-            diaper
-              ? formatCareEventRecency(diaper.occurredAt, now)
-              : 'Sin datos'
-          }
-        />
-        <SummaryCard
-          accent={colors.lavender}
-          detail={
-            openSleep
-              ? `Desde ${formatCareEventRecency(
-                  openSleep.occurredAt,
-                  now,
-                ).toLowerCase()}`
-              : finishedSleep?.endedAt
-                ? `Duró ${formatCareDuration(
-                    getDurationMinutes(
-                      finishedSleep.occurredAt,
-                      finishedSleep.endedAt,
-                    ),
-                  )}`
-                : 'Todavía sin registros'
-          }
-          icon={Moon}
-          title="Sueño"
-          value={
-            openSleep
-              ? 'Durmiendo ahora'
-              : finishedSleep?.endedAt
-                ? formatCareEventRecency(finishedSleep.endedAt, now)
-                : 'Sin datos'
-          }
-        />
-        <SummaryCard
-          accent={colors.aqua}
-          detail={
-            measurement
-              ? getMeasurementDetail(measurement)
-              : 'Todavía sin registros'
-          }
-          icon={Scale}
-          title="Últimas medidas"
-          value={
-            measurement?.weightGrams !== undefined
-              ? formatWeight(measurement.weightGrams)
-              : measurement
-                ? formatCareEventRecency(measurement.occurredAt, now)
-                : 'Sin datos'
-          }
-        />
+        {feedingRhythmEstimate ? (
+          <FeedingRhythmInfo
+            key={dashboard.baby.id}
+            babyId={dashboard.baby.id}
+            estimate={feedingRhythmEstimate}
+            now={now}
+            userId={userId}
+          />
+        ) : null}
       </View>
 
-      {isExpected ? (
-        <View style={styles.expectedNotice}>
-          <View style={styles.expectedNoticeCopy}>
-            <Text style={styles.expectedNoticeTitle}>
-              Todo listo para cuando nazca
-            </Text>
-            <Text style={styles.expectedNoticeText}>
-              Los registros se activarán al cambiar el perfil a “ya nació”.
-              Así evitamos guardar cuidados por error antes del nacimiento.
-            </Text>
-          </View>
-          <Pressable
-            onPress={onOpenBabyProfile}
-            style={({ pressed }) => [
-              styles.expectedButton,
-              pressed && styles.actionPressed,
-            ]}
-          >
-            <Text style={styles.expectedButtonText}>Ver perfil</Text>
-          </Pressable>
-        </View>
-      ) : !dashboard.canRecord ? (
+      {!dashboard.canRecord ? (
         <View style={styles.readOnlyNotice}>
           <Text style={styles.readOnlyTitle}>Vista de solo lectura</Text>
           <Text style={styles.readOnlyText}>
@@ -938,84 +793,114 @@ function DashboardContent({
         </View>
       ) : null}
 
-      <View style={styles.section}>
-        <View style={styles.sectionHeading}>
-          <View>
-            <Text style={styles.sectionTitle}>Actividad reciente</Text>
-            <Text style={styles.sectionSubtitle}>
-              Los últimos cuidados para preparar el relevo.
-            </Text>
-          </View>
-          <View style={styles.sectionActions}>
-            <Pressable
-              accessibilityLabel="Actualizar registros"
-              onPress={onRefresh}
-              style={({ pressed }) => [
-                styles.refreshButton,
-                pressed && styles.refreshButtonPressed,
-              ]}
-            >
-              <RefreshCw
-                color={colors.primaryPressed}
-                size={16}
-                style={isRefreshing ? styles.refreshIconSpin : undefined}
-              />
-            </Pressable>
-            <View style={styles.liveBadge}>
-              <View style={styles.liveDot} />
-              <Text numberOfLines={1} style={styles.liveText}>
-                En directo
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        <View style={styles.timeline}>
-          {dashboard.timeline.length > 0 ? (
-            dashboard.timeline.map((event) => {
-              const isMedicationAdministration =
-                event.type === 'medication_administration';
-              const canEdit = isMedicationAdministration
-                ? dashboard.canRecord &&
-                  (dashboard.canManage || event.recordedById === userId)
-                : canEditCareRecord(
-                    event,
-                    userId,
-                    dashboard.canManage,
-                    dashboard.canRecord,
-                  );
-
-              return (
-                <TimelineEvent
-                  canEdit={canEdit}
-                  event={event}
-                  key={isMedicationAdministration
-                    ? `medication:${event.id}`
-                    : getCareRecordKey(event)}
-                  now={now}
-                  onEdit={() => isMedicationAdministration
-                    ? onOpenMedications()
-                    : onEdit(event)}
+      <View
+        onLayout={(event) => {
+          dashboardSectionsOffset.current = event.nativeEvent.layout.y;
+          reportQuickActionsLayout();
+        }}
+        style={[styles.dashboardSections, wide && styles.dashboardSectionsWide]}
+      >
+        {dashboard.canRecord || (wide && storiesContent) ? (
+          <View style={[styles.actionsColumn, wide && styles.actionsColumnWide]}>
+            {dashboard.canRecord ? (
+              <View
+                onLayout={(event) => {
+                  quickActionsLocalLayout.current = event.nativeEvent.layout;
+                  reportQuickActionsLayout();
+                }}
+              >
+                <QuickActionsSection
+                  isSleeping={Boolean(openSleep)}
+                  onAction={onAction}
+                  onOpenExpenses={onOpenExpenses}
+                  onOpenMedications={onOpenMedications}
                 />
-              );
-            })
-          ) : (
-            <View style={styles.emptyTimeline}>
-              <Star color={colors.butter} size={34} />
-              <Text style={styles.emptyTimelineTitle}>
-                {dashboard.timeline.length > 0
-                  ? 'No hay registros con este filtro'
-                  : 'El relevo empieza aquí'}
-              </Text>
-              <Text style={styles.emptyTimelineText}>
-                {dashboard.timeline.length > 0
-                  ? 'Prueba otro tipo de cuidado, otro día o vuelve a mostrar todo.'
-                  : 'El primer registro aparecerá en esta cronología para toda la familia.'}
+              </View>
+            ) : null}
+            {wide ? storiesContent : null}
+          </View>
+        ) : null}
+        <View style={[styles.panel, wide && styles.activityColumn]}>
+          <View style={styles.sectionHeading}>
+            <View>
+              <Text accessibilityRole="header" style={styles.sectionTitle}>Actividad reciente</Text>
+              <Text style={styles.sectionSubtitle}>
+                Los últimos cuidados para preparar el relevo.
               </Text>
             </View>
-          )}
+            <View style={styles.sectionActions}>
+              <Pressable
+                accessibilityLabel="Actualizar registros"
+                accessibilityRole="button"
+                onPress={onRefresh}
+                style={({ pressed }) => [
+                  styles.refreshButton,
+                  pressed && styles.refreshButtonPressed,
+                ]}
+              >
+                <RefreshCw
+                  color={colors.primaryPressed}
+                  size={16}
+                  style={isRefreshing ? styles.refreshIconSpin : undefined}
+                />
+              </Pressable>
+              <View style={styles.liveBadge}>
+                <View style={styles.liveDot} />
+                <Text numberOfLines={1} style={styles.liveText}>
+                  En directo
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.timeline}>
+            {dashboard.timeline.length > 0 ? (
+              dashboard.timeline.map((event) => {
+                const isMedicationAdministration =
+                  event.type === 'medication_administration';
+                const canEdit = isMedicationAdministration
+                  ? dashboard.canRecord &&
+                    (dashboard.canManage || event.recordedById === userId)
+                  : canEditCareRecord(
+                      event,
+                      userId,
+                      dashboard.canManage,
+                      dashboard.canRecord,
+                    );
+
+                return (
+                  <TimelineEvent
+                    canEdit={canEdit}
+                    event={event}
+                    key={isMedicationAdministration
+                      ? `medication:${event.id}`
+                      : getCareRecordKey(event)}
+                    now={now}
+                    onEdit={() => isMedicationAdministration
+                      ? onOpenMedications()
+                      : onEdit(event)}
+                  />
+                );
+              })
+            ) : (
+              <View style={styles.emptyTimeline}>
+                <Star color={colors.butter} size={34} />
+                <Text style={styles.emptyTimelineTitle}>
+                  {dashboard.timeline.length > 0
+                    ? 'No hay registros con este filtro'
+                    : 'El relevo empieza aquí'}
+                </Text>
+                <Text style={styles.emptyTimelineText}>
+                  {dashboard.timeline.length > 0
+                    ? 'Prueba otro tipo de cuidado, otro día o vuelve a mostrar todo.'
+                    : 'El primer registro aparecerá en esta cronología para toda la familia.'}
+                </Text>
+              </View>
+            )}
+          </View>
         </View>
       </View>
+      {!wide ? storiesContent : null}
     </View>
   );
 }
@@ -1421,49 +1306,38 @@ const styles = createThemedStyleSheet((colors) => ({
     fontWeight: '800',
     lineHeight: 18,
   },
-  summaryGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.md,
-  },
+  overview: { gap: spacing.sm },
+  summaryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   summaryCard: {
-    backgroundColor: colors.surface,
     borderRadius: radius.md,
-    borderTopWidth: 5,
-    flex: 1,
-    gap: spacing.sm,
-    minWidth: 220,
-    padding: spacing.lg,
+    flexGrow: 1,
+    gap: spacing.xs,
+    padding: spacing.md,
   },
-  summaryHeading: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
+  summaryHeading: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm },
   summaryIconBadge: {
     alignItems: 'center',
-    borderRadius: 999,
+    borderRadius: radius.pill,
     height: 28,
     justifyContent: 'center',
     width: 28,
   },
-  summaryTitle: {
-    color: colors.textMuted,
-    flexShrink: 1,
-    fontSize: 13,
-    fontWeight: '800',
+  summaryTitle: { color: colors.text, flex: 1, fontSize: 13, fontWeight: '800' },
+  summaryValue: { color: colors.text, fontSize: 17, fontWeight: '900' },
+  summaryDetail: { color: colors.textMuted, fontSize: 13, lineHeight: 18 },
+  dashboardSections: { gap: spacing.md },
+  dashboardSectionsWide: { alignItems: 'flex-start', flexDirection: 'row-reverse' },
+  actionsColumn: { gap: spacing.md },
+  actionsColumnWide: { flex: 1, minWidth: 0 },
+  activityColumn: { flex: 1.2, minWidth: 0 },
+  panel: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    gap: spacing.md,
+    padding: spacing.lg,
   },
-  summaryValue: {
-    color: colors.text,
-    fontSize: 20,
-    fontWeight: '900',
-  },
-  summaryDetail: {
-    color: colors.textMuted,
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  section: { gap: spacing.md },
   sectionHeading: {
     alignItems: 'flex-end',
     flexDirection: 'row',
@@ -1482,87 +1356,24 @@ const styles = createThemedStyleSheet((colors) => ({
     lineHeight: 19,
     marginTop: spacing.xs,
   },
-  quickActionsSection: {
-    gap: spacing.md,
-  },
-  actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.md,
-  },
-  actionsCompact: {
-    flexWrap: 'nowrap',
-    gap: spacing.sm,
-  },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   actionButton: {
     alignItems: 'center',
     borderRadius: radius.md,
-    flex: 1,
+    flexBasis: 122,
     flexDirection: 'row',
+    flexGrow: 1,
     gap: spacing.sm,
-    minHeight: 62,
-    minWidth: 190,
-    paddingHorizontal: spacing.lg,
-  },
-  primaryActionCompact: {
-    flexBasis: 0,
-    minHeight: 58,
-    minWidth: 0,
-    paddingHorizontal: spacing.md,
+    minHeight: 48,
+    padding: spacing.sm,
   },
   feedingAction: { backgroundColor: colors.peach },
   diaperAction: { backgroundColor: colors.butterSoft },
   sleepAction: { backgroundColor: colors.lavenderSoft },
+  moreAction: { backgroundColor: colors.surfaceMuted },
+  expandedChevron: { transform: [{ rotate: '180deg' }] },
   actionPressed: { opacity: 0.72, transform: [{ scale: 0.99 }] },
-  actionLabel: {
-    color: colors.text,
-    flex: 1,
-    fontSize: 15,
-    fontWeight: '900',
-  },
-  actionLabelCompact: {
-    fontSize: 13,
-  },
-  secondaryActions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  secondaryActionsCompact: {
-    flexWrap: 'nowrap',
-    paddingRight: spacing.lg,
-  },
-  secondaryActionsScroller: { marginRight: -spacing.lg },
-  secondaryAction: {
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    flexDirection: 'row',
-    gap: spacing.xs,
-    minHeight: 48,
-    paddingHorizontal: spacing.md,
-  },
-  secondaryActionCompact: {
-    alignSelf: 'stretch',
-    borderRadius: radius.md,
-    flexGrow: 0,
-    justifyContent: 'center',
-    minHeight: 48,
-    minWidth: 112,
-    paddingHorizontal: spacing.sm,
-  },
-  secondaryActionLabel: {
-    color: colors.primaryPressed,
-    fontSize: 12,
-    fontWeight: '900',
-  },
-  actionArrow: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  actionLabel: { color: colors.text, flex: 1, fontSize: 14, fontWeight: '800' },
   floatingQuickAction: {
     alignItems: 'center',
     alignSelf: 'center',
