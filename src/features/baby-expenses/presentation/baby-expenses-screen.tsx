@@ -50,6 +50,7 @@ import {
   appScreenSafeAreaEdges,
 } from '@/shared/presentation/app-screen-layout';
 import { ConfirmationModal } from '@/shared/presentation/confirmation-modal';
+import { ListSkeleton } from '@/shared/presentation/loading-skeleton';
 import { DataPagination } from '@/shared/presentation/data-pagination';
 import { dateToIso } from '@/shared/presentation/date';
 import { KeyboardAwareScrollView } from '@/shared/presentation/keyboard-aware-scroll-view';
@@ -433,7 +434,7 @@ export function BabyExpensesScreen({
                 <RefreshCw color={colors.aqua} size={19} />
               </Pressable>
             </View>
-            {isLoading ? <ActivityIndicator color={colors.primaryPressed} size="large" /> : null}
+            {isLoading && !result?.expenses.length ? <ListSkeleton label="Cargando gastos" avatar={false} /> : null}
             {!isLoading && !result?.expenses.length ? (
               <View style={styles.emptyState}>
                 <ReceiptText color={colors.primaryPressed} size={34} />

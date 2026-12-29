@@ -9,7 +9,7 @@ import {
   UserRound,
 } from 'lucide-react-native';
 import { type ReactNode, useEffect } from 'react';
-import { BackHandler, Pressable, ScrollView, Text, View } from 'react-native';
+import { BackHandler, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
@@ -39,7 +39,7 @@ function SettingsSection({ children, icon: Icon, title }: SettingsSectionProps) 
         <View style={styles.sectionIcon}>
           <Icon color={colors.primaryPressed} size={19} />
         </View>
-        <Text style={styles.sectionTitle}>{title}</Text>
+        <Text accessibilityRole="header" style={styles.sectionTitle}>{title}</Text>
       </View>
       {children}
     </View>
@@ -57,6 +57,9 @@ export function AccountSettingsScreen({
   onOpenHelp,
   onReplayOnboarding,
 }: AccountSettingsScreenProps) {
+  const { width, fontScale } = useWindowDimensions();
+  const wide = width >= 860 && fontScale < 1.4;
+
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       onBack();
@@ -83,73 +86,78 @@ export function AccountSettingsScreen({
               <ArrowLeft color={colors.text} size={22} />
             </Pressable>
             <View style={styles.headingCopy}>
-              <Text style={styles.title}>Mi cuenta y ajustes</Text>
+              <Text accessibilityRole="header" style={styles.title}>Mi cuenta y ajustes</Text>
               <Text style={styles.subtitle}>
                 Gestiona tu perfil y tus preferencias.
               </Text>
             </View>
           </View>
 
-          <SettingsSection icon={UserRound} title="Perfil">
-            {profileContent}
-          </SettingsSection>
+          <View style={[styles.columns, wide && styles.wideColumns]}>
+            <View style={[styles.column, wide && styles.wideColumn]}>
+              <SettingsSection icon={UserRound} title="Perfil">
+                {profileContent}
+              </SettingsSection>
 
-          <SettingsSection icon={Bell} title="Preferencias">
-            {appearanceContent}
-            {notificationContent}
-          </SettingsSection>
+              <SettingsSection icon={Bell} title="Preferencias">
+                {appearanceContent}
+                {notificationContent}
+              </SettingsSection>
+            </View>
+            <View style={[styles.column, wide && styles.wideColumn]}>
+              {deviceContent ? (
+                <SettingsSection icon={Smartphone} title="Este dispositivo">
+                  {deviceContent}
+                </SettingsSection>
+              ) : null}
 
-          {deviceContent ? (
-            <SettingsSection icon={Smartphone} title="Este dispositivo">
-              {deviceContent}
-            </SettingsSection>
-          ) : null}
+              <SettingsSection icon={Database} title="Datos y privacidad">
+                {dataContent}
+              </SettingsSection>
 
-          <SettingsSection icon={Database} title="Datos y privacidad">
-            {dataContent}
-          </SettingsSection>
-
-          <SettingsSection icon={CircleHelp} title="Ayuda">
-            <Pressable
-              accessibilityHint="Abre las guías y preguntas frecuentes de Niduna"
-              accessibilityRole="button"
-              onPress={onOpenHelp}
-              style={({ pressed }) => [
-                styles.onboardingAction,
-                pressed && styles.pressed,
-              ]}
-            >
-              <View style={styles.helpIcon}>
-                <CircleHelp color={colors.primaryPressed} size={19} />
-              </View>
-              <View style={styles.onboardingCopy}>
-                <Text style={styles.onboardingTitle}>Cómo usar Niduna</Text>
-                <Text style={styles.onboardingDescription}>
-                  Consulta guías paso a paso y preguntas frecuentes.
-                </Text>
-              </View>
-              <ChevronRight color={colors.textMuted} size={19} />
-            </Pressable>
-            <Pressable
-              accessibilityHint="Abre de nuevo el recorrido guiado sobre la aplicación"
-              accessibilityRole="button"
-              onPress={onReplayOnboarding}
-              style={({ pressed }) => [
-                styles.onboardingAction,
-                pressed && styles.pressed,
-              ]}
-            >
-              <View style={styles.onboardingIcon}>
-                <BookOpen color={colors.lavender} size={19} />
-              </View>
-              <View style={styles.onboardingCopy}>
-                <Text style={styles.onboardingTitle}>Repetir introducción</Text>
-                <Text style={styles.onboardingDescription}>
-                  Vuelve a descubrir Relevo, Registro, Familia y avisos.
-                </Text>
-              </View>
-            </Pressable>
-          </SettingsSection>
+              <SettingsSection icon={CircleHelp} title="Ayuda">
+                <Pressable
+                  accessibilityHint="Abre las guías y preguntas frecuentes de Niduna"
+                  accessibilityRole="button"
+                  onPress={onOpenHelp}
+                  style={({ pressed }) => [
+                    styles.onboardingAction,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <View style={styles.helpIcon}>
+                    <CircleHelp color={colors.primaryPressed} size={19} />
+                  </View>
+                  <View style={styles.onboardingCopy}>
+                    <Text style={styles.onboardingTitle}>Cómo usar Niduna</Text>
+                    <Text style={styles.onboardingDescription}>
+                      Consulta guías paso a paso y preguntas frecuentes.
+                    </Text>
+                  </View>
+                  <ChevronRight color={colors.textMuted} size={19} />
+                </Pressable>
+                <Pressable
+                  accessibilityHint="Abre de nuevo el recorrido guiado sobre la aplicación"
+                  accessibilityRole="button"
+                  onPress={onReplayOnboarding}
+                  style={({ pressed }) => [
+                    styles.onboardingAction,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <View style={styles.onboardingIcon}>
+                    <BookOpen color={colors.lavender} size={19} />
+                  </View>
+                  <View style={styles.onboardingCopy}>
+                    <Text style={styles.onboardingTitle}>Repetir introducción</Text>
+                    <Text style={styles.onboardingDescription}>
+                      Vuelve a descubrir Relevo, Registro, Familia y avisos.
+                    </Text>
+                  </View>
+                </Pressable>
+              </SettingsSection>
+            </View>
+          </View>
 
           <View style={styles.dangerArea}>{dangerContent}</View>
         </View>
@@ -167,6 +175,10 @@ const styles = createThemedStyleSheet((colors) => ({
     paddingTop: spacing.lg,
   },
   content: { gap: spacing.xl, maxWidth: 920, width: '100%' },
+  columns: { gap: spacing.lg },
+  wideColumns: { flexDirection: 'row', alignItems: 'flex-start' },
+  column: { gap: spacing.lg, minWidth: 0 },
+  wideColumn: { flex: 1 },
   heading: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -185,10 +197,10 @@ const styles = createThemedStyleSheet((colors) => ({
   headingCopy: { flex: 1, gap: spacing.xs },
   title: {
     color: colors.text,
-    fontSize: 30,
+    fontSize: 26,
     fontWeight: '900',
     letterSpacing: -0.6,
-    lineHeight: 36,
+    lineHeight: 32,
   },
   subtitle: { color: colors.textMuted, fontSize: 13, lineHeight: 19 },
   section: {
@@ -197,7 +209,7 @@ const styles = createThemedStyleSheet((colors) => ({
     borderRadius: radius.lg,
     borderWidth: 1,
     gap: spacing.lg,
-    padding: spacing.xl,
+    padding: spacing.lg,
     width: '100%',
   },
   sectionHeading: {
@@ -213,7 +225,7 @@ const styles = createThemedStyleSheet((colors) => ({
     justifyContent: 'center',
     width: 40,
   },
-  sectionTitle: { color: colors.text, fontSize: 18, fontWeight: '900' },
+  sectionTitle: { flexShrink: 1, color: colors.text, fontSize: 18, fontWeight: '900' },
   onboardingAction: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -240,8 +252,8 @@ const styles = createThemedStyleSheet((colors) => ({
   onboardingTitle: { color: colors.text, fontSize: 14, fontWeight: '900' },
   onboardingDescription: {
     color: colors.textMuted,
-    fontSize: 11,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 19,
     marginTop: 2,
   },
   dangerArea: { paddingHorizontal: spacing.sm },

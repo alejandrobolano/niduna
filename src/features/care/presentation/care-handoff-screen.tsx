@@ -73,6 +73,7 @@ import type { ContractionRepository } from '@/features/contractions/application/
 import { PrenatalContractionTracker } from '@/features/contractions/presentation/prenatal-contraction-tracker';
 import type { TextSuggestionRepository } from '@/features/text-suggestions/application/text-suggestion-repository';
 import { NuniMascot } from '@/shared/presentation/nuni-mascot';
+import { ScreenSkeleton } from '@/shared/presentation/loading-skeleton';
 import { ScreenHero } from '@/shared/presentation/screen-hero';
 import {
   appScreenSafeAreaEdges,
@@ -1080,13 +1081,7 @@ export function CareHandoffScreen({
   if (isLoading) {
     return (
       <SafeAreaView edges={appScreenSafeAreaEdges} style={styles.safeArea}>
-        <View style={styles.stateScreen}>
-          <NuniMascot size={170} />
-          <Text style={styles.stateTitle}>Preparando el relevo…</Text>
-          <Text style={styles.stateText}>
-            Estamos reuniendo los cuidados más recientes.
-          </Text>
-        </View>
+        <ScreenSkeleton label="Preparando el relevo" />
       </SafeAreaView>
     );
   }
@@ -1389,6 +1384,8 @@ const styles = createThemedStyleSheet((colors) => ({
     minHeight: 50,
     paddingHorizontal: spacing.xl,
     position: 'absolute',
+    maxWidth: '92%',
+    paddingVertical: spacing.sm,
     shadowColor: colors.text,
     shadowOffset: { height: 6, width: 0 },
     shadowOpacity: 0.2,
@@ -1400,6 +1397,8 @@ const styles = createThemedStyleSheet((colors) => ({
     transform: [{ scale: 0.98 }],
   },
   floatingQuickActionText: {
+    flexShrink: 1,
+    textAlign: 'center',
     color: colors.onAccent,
     fontSize: 14,
     fontWeight: '900',

@@ -7,6 +7,9 @@ versión correspondiente.
 
 ## Unreleased
 
+- Reorganiza Bebé, Familia y Ajustes, adapta el panel de cuenta y las confirmaciones a pantallas pequeñas y muestra la estructura de las listas mientras cargan.
+- Añade un aviso de Google Calendar cinco minutos antes del inicio de la franja estimada de la próxima toma.
+
 - Da prioridad al historial de Registro y deja sus filtros, el resumen y las exportaciones a mano. En Bebé, separa la vista del perfil de su edición y hace visibles los accesos a Documentos, Contactos, Gastos y Medicamentos.
 
 - Muestra Historias antes de Registrar ahora en móvil, mantiene el acceso flotante cuando los botones de registro quedan fuera de vista y alinea el avatar con el borde de la cabecera.

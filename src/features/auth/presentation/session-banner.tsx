@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { ChevronRight, History, Settings2, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/features/auth/presentation/auth-provider';
@@ -113,95 +113,97 @@ export function SessionBanner({
                 <X color={colors.text} size={18} />
               </Pressable>
             </View>
-            <View style={styles.panelContent}>
-              <View style={styles.identity}>
-                <AnimalAvatar accessibilityLabel="Tu avatar" photoUrl={avatarUrl} size={52} variant={resolveMemberAvatar(avatarKey, relationship)} />
-                <View style={styles.copy}>
-                  <Text numberOfLines={2} style={styles.email}>
-                    {email}
-                  </Text>
-                  <Text style={styles.caption}>
-                    Sesión protegida en este dispositivo
-                  </Text>
+            <ScrollView contentContainerStyle={styles.panelBody}>
+              <View style={styles.panelContent}>
+                <View style={styles.identity}>
+                  <AnimalAvatar accessibilityLabel="Tu avatar" photoUrl={avatarUrl} size={52} variant={resolveMemberAvatar(avatarKey, relationship)} />
+                  <View style={styles.copy}>
+                    <Text numberOfLines={2} style={styles.email}>
+                      {email}
+                    </Text>
+                    <Text style={styles.caption}>
+                      Sesión protegida en este dispositivo
+                    </Text>
+                  </View>
                 </View>
-              </View>
-              <Pressable
-                accessibilityHint="Abre la pantalla completa de ajustes"
-                accessibilityRole="button"
-                onPress={() => {
-                  setIsOpen(false);
-                  onOpenAccountSettings();
-                }}
-                style={({ pressed }) => [
-                  styles.settingsLink,
-                  pressed && styles.buttonPressed,
-                ]}
-              >
-                <View style={styles.settingsIcon}>
-                  <Settings2 color={colors.coral} size={19} />
-                </View>
-                <View style={styles.copy}>
-                  <Text style={styles.linkTitle}>Mi cuenta y ajustes</Text>
-                  <Text style={styles.linkText}>
-                    Perfil, avisos, dispositivo y privacidad
-                  </Text>
-                </View>
-                <ChevronRight color={colors.textMuted} size={18} />
-              </Pressable>
-              <ThemePreferenceControl />
-              {onOpenFamilyActivity ? (
                 <Pressable
+                  accessibilityHint="Abre la pantalla completa de ajustes"
                   accessibilityRole="button"
                   onPress={() => {
                     setIsOpen(false);
-                    onOpenFamilyActivity();
+                    onOpenAccountSettings();
                   }}
                   style={({ pressed }) => [
-                    styles.activityLink,
+                    styles.settingsLink,
                     pressed && styles.buttonPressed,
                   ]}
                 >
-                  <View style={styles.activityIcon}>
-                    <History color={colors.primaryPressed} size={19} />
+                  <View style={styles.settingsIcon}>
+                    <Settings2 color={colors.coral} size={19} />
                   </View>
                   <View style={styles.copy}>
-                    <Text style={styles.linkTitle}>Actividad familiar</Text>
+                    <Text style={styles.linkTitle}>Mi cuenta y ajustes</Text>
                     <Text style={styles.linkText}>
-                      Consulta los cambios realizados por la familia.
+                      Perfil, avisos, dispositivo y privacidad
                     </Text>
                   </View>
                   <ChevronRight color={colors.textMuted} size={18} />
                 </Pressable>
-              ) : null}
-              {error ? (
-                <Text accessibilityLiveRegion="polite" style={styles.error}>
-                  {error}
-                </Text>
-              ) : null}
-            </View>
-            <View style={styles.panelFooter}>
-              <Pressable
-                accessibilityRole="button"
-                disabled={isSigningOut}
-                onPress={() => void handleSignOut()}
-                style={({ pressed }) => [
-                  styles.signOutButton,
-                  pressed && styles.buttonPressed,
-                ]}
-              >
-                <Text style={styles.signOutButtonText}>
-                  {isSigningOut ? 'Saliendo…' : 'Cerrar sesión'}
-                </Text>
-              </Pressable>
-              <View style={styles.versionDetails}>
-                <Text style={styles.version}>
-                  Niduna{appVersion ? ` v${appVersion}` : ''}
-                </Text>
-                {webAppReleaseDiagnostic ? (
-                  <Text style={styles.version}>{webAppReleaseDiagnostic}</Text>
+                <ThemePreferenceControl />
+                {onOpenFamilyActivity ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      setIsOpen(false);
+                      onOpenFamilyActivity();
+                    }}
+                    style={({ pressed }) => [
+                      styles.activityLink,
+                      pressed && styles.buttonPressed,
+                    ]}
+                  >
+                    <View style={styles.activityIcon}>
+                      <History color={colors.primaryPressed} size={19} />
+                    </View>
+                    <View style={styles.copy}>
+                      <Text style={styles.linkTitle}>Actividad familiar</Text>
+                      <Text style={styles.linkText}>
+                        Consulta los cambios realizados por la familia.
+                      </Text>
+                    </View>
+                    <ChevronRight color={colors.textMuted} size={18} />
+                  </Pressable>
+                ) : null}
+                {error ? (
+                  <Text accessibilityLiveRegion="polite" style={styles.error}>
+                    {error}
+                  </Text>
                 ) : null}
               </View>
-            </View>
+              <View style={styles.panelFooter}>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={isSigningOut}
+                  onPress={() => void handleSignOut()}
+                  style={({ pressed }) => [
+                    styles.signOutButton,
+                    pressed && styles.buttonPressed,
+                  ]}
+                >
+                  <Text style={styles.signOutButtonText}>
+                    {isSigningOut ? 'Saliendo…' : 'Cerrar sesión'}
+                  </Text>
+                </Pressable>
+                <View style={styles.versionDetails}>
+                  <Text style={styles.version}>
+                    Niduna{appVersion ? ` v${appVersion}` : ''}
+                  </Text>
+                  {webAppReleaseDiagnostic ? (
+                    <Text style={styles.version}>{webAppReleaseDiagnostic}</Text>
+                  ) : null}
+                </View>
+              </View>
+            </ScrollView>
           </SafeAreaView>
         </View>
       </Modal>
@@ -253,6 +255,7 @@ const styles = createThemedStyleSheet((colors) => ({
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
+  panelBody: { flexGrow: 1, gap: spacing.lg },
   panelContent: { gap: spacing.lg },
   panelEyebrow: {
     color: colors.coral,
@@ -264,11 +267,10 @@ const styles = createThemedStyleSheet((colors) => ({
     alignItems: 'center',
     backgroundColor: colors.surface,
     borderRadius: radius.pill,
-    height: 40,
+    height: 48,
     justifyContent: 'center',
-    width: 40,
+    width: 48,
   },
-  closeButtonText: { color: colors.text, fontSize: 25, lineHeight: 27 },
   identity: {
     alignItems: 'center',
     backgroundColor: colors.surface,
@@ -327,6 +329,8 @@ const styles = createThemedStyleSheet((colors) => ({
   linkText: { color: colors.textMuted, fontSize: 11, lineHeight: 16, marginTop: 2 },
   error: { color: colors.error, fontSize: 11, marginTop: spacing.xs },
   panelFooter: {
+    flexWrap: 'wrap',
+    gap: spacing.sm,
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -336,7 +340,7 @@ const styles = createThemedStyleSheet((colors) => ({
     alignItems: 'center',
     alignSelf: 'flex-start',
     justifyContent: 'center',
-    minHeight: 40,
+    minHeight: 48,
     paddingHorizontal: spacing.sm,
   },
   buttonPressed: { opacity: 0.68, transform: [{ scale: 0.97 }] },
@@ -346,6 +350,6 @@ const styles = createThemedStyleSheet((colors) => ({
     fontWeight: '800',
     textDecorationLine: 'underline',
   },
-  version: { color: colors.textMuted, fontSize: 9, fontWeight: '700' },
+  version: { color: colors.textMuted, fontSize: 11, fontWeight: '700' },
   versionDetails: { alignItems: 'flex-end', gap: 2 },
 }));

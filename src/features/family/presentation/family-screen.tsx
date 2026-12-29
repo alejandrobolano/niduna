@@ -53,6 +53,7 @@ import { AnimalAvatar } from '@/features/avatars/presentation/animal-avatar';
 import type { FamilyBabyGroup } from '@/features/family/domain/family-baby-context';
 import { FamilyBabyManagement } from '@/features/family/presentation/family-baby-management';
 import { ConfirmationModal } from '@/shared/presentation/confirmation-modal';
+import { ScreenSkeleton } from '@/shared/presentation/loading-skeleton';
 import { NuniMascot } from '@/shared/presentation/nuni-mascot';
 import { ScreenHero } from '@/shared/presentation/screen-hero';
 import {
@@ -518,6 +519,7 @@ export function FamilyScreen({
       setOperationSucceeded(true);
       setIsWorking(false);
     } catch (error) {
+      setMemberToRemove(undefined);
       finishWithError(error);
     }
   }
@@ -565,13 +567,7 @@ export function FamilyScreen({
   if (isLoading) {
     return (
       <SafeAreaView edges={appScreenSafeAreaEdges} style={styles.safeArea}>
-        <View style={styles.stateScreen}>
-          <NuniMascot size={150} />
-          <Text style={styles.stateTitle}>Reuniendo a la familia</Text>
-          <Text style={styles.stateText}>
-            Estamos cargando miembros, permisos e invitaciones.
-          </Text>
-        </View>
+        <ScreenSkeleton label="Cargando la familia" />
       </SafeAreaView>
     );
   }

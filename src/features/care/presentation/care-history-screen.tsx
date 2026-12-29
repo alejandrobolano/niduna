@@ -51,6 +51,7 @@ import {
   appScreenContentBottomPadding,
   appScreenSafeAreaEdges,
 } from '@/shared/presentation/app-screen-layout';
+import { ListSkeleton } from '@/shared/presentation/loading-skeleton';
 import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
 
 interface CareHistoryScreenProps {
@@ -533,6 +534,7 @@ export function CareHistoryScreen({
                     {visibleEvents.map((event) => renderEvent(event, false))}
                   </View>
                 )}
+                {isLoading && !visibleEvents.length ? <ListSkeleton label="Cargando registros" /> : null}
                 {!isLoading && visibleEvents.length === 0 ? (
                   <Text style={styles.noRows}>
                     {showRetired ? 'No hay registros retirados.' : 'No hay registros con estos filtros.'}

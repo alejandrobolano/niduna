@@ -27,6 +27,20 @@ export function getDesiredFeedingCalendarEvent(
     start: { dateTime: estimate.rangeStartAt.toISOString() },
     end: { dateTime: estimate.rangeEndAt.toISOString() },
     transparency: 'transparent',
-    reminders: { useDefault: false },
+    reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 5 }] },
   } as const;
+}
+
+type DesiredEvent = NonNullable<ReturnType<typeof getDesiredFeedingCalendarEvent>>;
+type StoredEvent = Omit<DesiredEvent, 'reminders'> & {
+  reminders?: { useDefault: boolean; overrides?: readonly { method: string; minutes: number }[] };
+};
+
+export function matchesFeedingCalendarEvent(stored: StoredEvent, desired: DesiredEvent): boolean {
+  const overrides = stored.reminders?.overrides;
+  const [reminder] = desired.reminders.overrides;
+  return stored.summary === desired.summary && stored.description === desired.description &&
+    stored.start.dateTime === desired.start.dateTime && stored.end.dateTime === desired.end.dateTime &&
+    stored.reminders?.useDefault === desired.reminders.useDefault && overrides?.length === 1 &&
+    overrides[0]?.method === reminder.method && overrides[0]?.minutes === reminder.minutes;
 }

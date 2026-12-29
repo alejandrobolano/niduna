@@ -64,6 +64,7 @@ import {
   parseKilogramsToGrams,
 } from '@/shared/domain/weight';
 import { dateToIso, formatDate } from '@/shared/presentation/date';
+import { ScreenSkeleton } from '@/shared/presentation/loading-skeleton';
 import { ConfirmationModal } from '@/shared/presentation/confirmation-modal';
 import { NuniMascot } from '@/shared/presentation/nuni-mascot';
 import {
@@ -466,6 +467,7 @@ export function BabyProfileScreen({
       setIsConfirmingPhotoRemoval(false);
       void onPhotoChanged?.();
     } catch {
+      setIsConfirmingPhotoRemoval(false);
       setPhotoError('No pudimos retirar la foto. Inténtalo de nuevo.');
     } finally {
       setIsPhotoSaving(false);
@@ -651,13 +653,7 @@ export function BabyProfileScreen({
   if (isLoading) {
     return (
       <SafeAreaView edges={appScreenSafeAreaEdges} style={styles.safeArea}>
-        <View style={styles.stateScreen}>
-          <NuniMascot size={150} />
-          <Text style={styles.stateTitle}>Preparando el perfil</Text>
-          <Text style={styles.stateText}>
-            Estamos recuperando la información guardada de tu familia.
-          </Text>
-        </View>
+        <ScreenSkeleton label="Preparando el perfil" />
       </SafeAreaView>
     );
   }
