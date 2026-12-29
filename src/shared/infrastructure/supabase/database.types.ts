@@ -6,6 +6,14 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[];
 
+type FeedbackSubmission = {
+  category: 'ideas' | 'q-a' | 'general';
+  subject: string;
+  message: string;
+  contact_name: string | null;
+  contact_email: string | null;
+};
+
 type Table<Row, Insert, Update> = {
   Row: Row;
   Insert: Insert;
@@ -63,6 +71,12 @@ type FamilyStoryReaction =
 export type Database = {
   public: {
     Tables: {
+      product_feedback: Table<
+        FeedbackSubmission & { id: string; created_at: string; author_id: string; status: string;
+          public_title: string | null; public_body: string | null; discussion_url: string | null },
+        FeedbackSubmission,
+        never
+      >;
       product_announcements: Table<
         {
           action_label: string | null;

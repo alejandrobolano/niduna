@@ -10,6 +10,7 @@ import { resolveMemberAvatar, type MemberAvatarVariant } from '@/features/avatar
 import type { FamilyRelationship } from '@/features/family/domain/family';
 import { AnimalAvatar } from '@/features/avatars/presentation/animal-avatar';
 import { ThemePreferenceControl } from '@/shared/presentation/theme-preference-control';
+import { FeedbackPanel } from '@/features/feedback/presentation/feedback-panel';
 import { useWebModalPresence } from '@/shared/presentation/use-web-modal-presence';
 import { useThemePreference } from '@/shared/presentation/theme-preference-provider';
 import {
@@ -115,7 +116,7 @@ export function SessionBanner({
                 <X color={colors.text} size={18} />
               </Pressable>
             </View>
-            <ScrollView contentContainerStyle={styles.panelBody}>
+            <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={styles.panelBody}>
               <View style={styles.panelContent}>
                 <View style={styles.identity}>
                   <AnimalAvatar accessibilityLabel="Tu avatar" photoUrl={avatarUrl} size={52} variant={resolveMemberAvatar(avatarKey, relationship)} />
@@ -177,6 +178,7 @@ export function SessionBanner({
                     <ChevronRight color={colors.textMuted} size={18} />
                   </Pressable>
                 ) : null}
+                <FeedbackPanel />
                 {error ? (
                   <Text accessibilityLiveRegion="polite" style={styles.error}>
                     {error}
