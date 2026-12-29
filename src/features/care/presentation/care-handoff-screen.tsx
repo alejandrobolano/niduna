@@ -429,7 +429,7 @@ function QuickActionsSection({
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded }}
-          onPress={() => setExpanded(!expanded)}
+          onPress={() => setExpanded((current) => !current)}
           style={({ pressed }) => [styles.actionButton, styles.moreAction, pressed && styles.actionPressed]}
         >
           <Text style={styles.actionLabel}>Más cuidados</Text>
@@ -803,6 +803,7 @@ function DashboardContent({
       >
         {dashboard.canRecord || storiesContent ? (
           <View style={[styles.actionsColumn, wide && styles.actionsColumnWide]}>
+            {!wide ? storiesContent : null}
             {dashboard.canRecord ? (
               <View
                 onLayout={(event) => {
@@ -818,7 +819,7 @@ function DashboardContent({
                 />
               </View>
             ) : null}
-            {storiesContent}
+            {wide ? storiesContent : null}
           </View>
         ) : null}
         <View style={[styles.panel, wide && styles.activityColumn]}>

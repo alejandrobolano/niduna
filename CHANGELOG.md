@@ -7,7 +7,8 @@ versión correspondiente.
 
 ## Unreleased
 
-- Muestra Historias antes de Actividad en móvil, alinea el avatar con el borde de la cabecera y mantiene juntos el estado en directo y el botón de actualizar.
+- Muestra Historias antes de Registrar ahora en móvil, mantiene el acceso flotante cuando los botones de registro quedan fuera de vista y alinea el avatar con el borde de la cabecera.
+- Mantiene juntos el estado en directo y el botón de actualizar.
 - Añade enlaces directos a Relevo, Registro, Bebé, Familia y sus apartados, manteniendo los enlaces anteriores.
 
 - Reorganiza Relevo en claro y oscuro para consultar de un vistazo la alimentación, el pañal, el sueño y las medidas, con la próxima toma estimada y los accesos de registro a mano.

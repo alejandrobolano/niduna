@@ -53,7 +53,7 @@ export function AppHeader({
           />
         </View>
       )}
-      <View style={[styles.context, compact && styles.contextCompact]}>
+      <View style={compact ? styles.contextCompact : styles.context}>
         <FamilyBabySwitcher
           activeBaby={activeBaby}
           activeFamily={activeFamily}
@@ -64,8 +64,8 @@ export function AppHeader({
           onChangeBaby={onChangeBaby}
           onChangeFamily={onChangeFamily}
         />
-        <View style={styles.account}>{accountContent}</View>
       </View>
+      <View style={styles.account}>{accountContent}</View>
     </View>
   );
 }
@@ -88,12 +88,7 @@ const styles = createThemedStyleSheet((colors) => ({
     gap: spacing.sm,
   },
   navigation: { flex: 1, minWidth: 390 },
-  context: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: spacing.sm,
-    justifyContent: 'flex-start',
-  },
+  context: { flexShrink: 1, minWidth: 0 },
   contextCompact: { flex: 1, minWidth: 0 },
-  account: { flexShrink: 0 },
+  account: { flexShrink: 0, marginStart: 'auto' },
 }));
