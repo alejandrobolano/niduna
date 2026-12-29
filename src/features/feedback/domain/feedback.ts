@@ -1,21 +1,20 @@
-export type FeedbackCategory = 'ideas' | 'q-a' | 'general';
+export const categories = { ideas: 'Idea', 'q-a': 'Pregunta', general: 'General' } as const;
 
-export interface FeedbackDraft {
-  category: FeedbackCategory;
+export interface Feedback {
+  category: keyof typeof categories;
   subject: string;
   message: string;
-  name: string;
-  email: string;
 }
 
-export function prepareFeedback(draft: FeedbackDraft) {
-  const subject = draft.subject.trim();
-  const message = draft.message.trim();
-  const email = draft.email.trim();
-  const name = draft.name.trim();
-  if (subject.length < 3 || subject.length > 120) return 'subject';
+export function prepareFeedback(value: unknown): Feedback | 'invalid' | 'subject' | 'message' | 'privacy' {
+  if (!value || typeof value !== 'object' || !('category' in value) ||
+      !('subject' in value) || !('message' in value)) return 'invalid';
+  const { category } = value;
+  if (category !== 'ideas' && category !== 'q-a' && category !== 'general') return 'invalid';
+  const subject = typeof value.subject === 'string' ? value.subject.trim() : '';
+  const message = typeof value.message === 'string' ? value.message.trim() : '';
+  if (subject.length < 3 || subject.length > 120 || /[\r\n]/.test(subject)) return 'subject';
   if (message.length < 10 || message.length > 3000) return 'message';
-  if (name.length > 80) return 'name';
-  if (email && (email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))) return 'email';
-  return { category: draft.category, subject, message, contact_name: name || null, contact_email: email || null };
+  if (/@|(?:\d[ .()-]*){9}|https?:\/\//i.test(subject + '\n' + message)) return 'privacy';
+  return { category, subject, message };
 }

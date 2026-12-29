@@ -1,5 +1,5 @@
 import Constants from 'expo-constants';
-import { ChevronRight, History, Settings2, X } from 'lucide-react-native';
+import { ChevronRight, History, MessageSquarePlus, Settings2, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,7 +10,7 @@ import { resolveMemberAvatar, type MemberAvatarVariant } from '@/features/avatar
 import type { FamilyRelationship } from '@/features/family/domain/family';
 import { AnimalAvatar } from '@/features/avatars/presentation/animal-avatar';
 import { ThemePreferenceControl } from '@/shared/presentation/theme-preference-control';
-import { FeedbackPanel } from '@/features/feedback/presentation/feedback-panel';
+import { FeedbackModal } from '@/features/feedback/presentation/feedback-modal';
 import { useWebModalPresence } from '@/shared/presentation/use-web-modal-presence';
 import { useThemePreference } from '@/shared/presentation/theme-preference-provider';
 import {
@@ -45,6 +45,7 @@ export function SessionBanner({
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [error, setError] = useState<string>();
   const [isOpen, setIsOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const { animateOnWeb, mounted } = useWebModalPresence(isOpen, true);
   const appVersion = Constants.expoConfig?.version;
 
@@ -178,7 +179,15 @@ export function SessionBanner({
                     <ChevronRight color={colors.textMuted} size={18} />
                   </Pressable>
                 ) : null}
-                <FeedbackPanel />
+                <Pressable accessibilityRole="button" style={styles.activityLink}
+                  onPress={() => { setIsOpen(false); setFeedbackOpen(true); }}>
+                  <View style={styles.activityIcon}><MessageSquarePlus color={colors.primaryPressed} size={19} /></View>
+                  <View style={styles.copy}>
+                    <Text style={styles.linkTitle}>Enviar comentarios</Text>
+                    <Text style={styles.linkText}>Ideas y preguntas en GitHub Discussions</Text>
+                  </View>
+                  <ChevronRight color={colors.textMuted} size={18} />
+                </Pressable>
                 {error ? (
                   <Text accessibilityLiveRegion="polite" style={styles.error}>
                     {error}
@@ -212,6 +221,7 @@ export function SessionBanner({
           </SafeAreaView>
         </View>
       </Modal>
+      {feedbackOpen && !mounted ? <FeedbackModal onClose={() => setFeedbackOpen(false)} /> : null}
     </>
   );
 }

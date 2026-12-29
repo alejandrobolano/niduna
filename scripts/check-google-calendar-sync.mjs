@@ -39,7 +39,7 @@ try {
     insert into public.care_events select '${baby}', 'feeding', now() - n * interval '1 hour', null
       from unnest(array[1, 4, 7]) n;
   `);
-  await db.exec(await readFile(new URL('../../supabase/migrations/20261219160523_google_calendar_feeding.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261219160523_google_calendar_feeding.sql', import.meta.url), 'utf8'));
   const query = async (sql, args = []) => (await db.query(sql, args)).rows;
   await db.exec('set role authenticated');
   await assert.rejects(() => query('select feeding_calendar_connection($1,$2,\'status\')', [a, family]), { code: '42501' });

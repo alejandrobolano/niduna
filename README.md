@@ -2,6 +2,10 @@
 
 Niduna helps families coordinate a baby's daily care without replacing medical advice.
 
+## License
+
+Niduna is source-available, not open source. See [LICENSE](LICENSE) for local evaluation and contribution permissions. The [Expo MIT notice](LICENSE-EXPO) and other third-party licenses remain in effect.
+
 ## Requirements
 
 - Node.js 24
