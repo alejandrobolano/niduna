@@ -63,7 +63,8 @@ import {
   formatGramsAsKilogramsInput,
   parseKilogramsToGrams,
 } from '@/shared/domain/weight';
-import { dateToIso } from '@/shared/presentation/date';
+import { dateToIso, formatDate } from '@/shared/presentation/date';
+import { ConfirmationModal } from '@/shared/presentation/confirmation-modal';
 import { NuniMascot } from '@/shared/presentation/nuni-mascot';
 import {
   appScreenContentBottomPadding,
@@ -702,18 +703,7 @@ export function BabyProfileScreen({
           showsVerticalScrollIndicator={false}
         >
           {topContent}
-          <View style={[styles.profileOverview, wide && styles.profileOverviewWide]}>
-            <View style={styles.profileColumn}>
-              <View style={styles.profileHeading}>
-                <Text accessibilityRole="header" style={styles.profileTitle}>
-                  {lastSavedProfile ? `Perfil de ${lastSavedProfile.name}` : 'Perfil del bebé'}
-                </Text>
-                {lastSavedProfile ? (
-                  <Text style={styles.profileStage}>
-                    {lastSavedProfile.lifeStage === 'born' ? 'Ya nació' : 'En camino'}
-                  </Text>
-                ) : null}
-              </View>
+          <View style={styles.profileOverview}>
               <View style={styles.photoCard}>
                 <View style={styles.photoMain}>
                   <Pressable
@@ -742,12 +732,24 @@ export function BabyProfileScreen({
                     )}
                   </Pressable>
                   <View style={styles.photoCopy}>
-                    <Text style={styles.photoTitle}>Foto del bebé</Text>
-                    <Text style={styles.photoHint}>
-                      {isPhotoLoading
-                        ? 'Cargando la foto privada…'
-                        : 'Solo las personas autorizadas de la familia pueden verla.'}
+                    <Text accessibilityRole="header" style={styles.profileTitle}>
+                      {lastSavedProfile ? `Perfil de ${lastSavedProfile.name}` : 'Perfil del bebé'}
                     </Text>
+                    {lastSavedProfile ? (
+                      <Text style={styles.profileStage}>
+                        {lastSavedProfile.lifeStage === 'born' ? 'Ya nació' : 'En camino'}
+                      </Text>
+                    ) : null}
+                    {lastSavedProfile?.lifeStage === 'expected' && lastSavedProfile.expectedDueDate ? (
+                      <Text style={styles.photoHint}>
+                        Fecha probable de parto: {formatDate(lastSavedProfile.expectedDueDate)}
+                      </Text>
+                    ) : null}
+                  </View>
+                </View>
+                <Text style={styles.photoHint}>
+                  {isPhotoLoading ? 'Cargando la foto privada…' : 'La foto solo es visible para personas autorizadas de la familia.'}
+                </Text>
                     {canManageBabies ? (
                       <View style={styles.photoActions}>
                         <Pressable
@@ -799,39 +801,17 @@ export function BabyProfileScreen({
                         Guarda el perfil antes de añadir una foto.
                       </Text>
                     ) : null}
-                  </View>
-                  <View style={styles.privateBadge}>
-                    <Text style={styles.privateBadgeText}>PRIVADA</Text>
-                  </View>
-                </View>
-                {isConfirmingPhotoRemoval ? (
-                  <View style={styles.photoConfirmation}>
-                    <Text style={styles.confirmationTitle}>¿Retirar esta foto?</Text>
-                    <Text style={styles.confirmationText}>
-                      Dejará de estar disponible para toda la familia. Podrás añadir otra cuando quieras.
-                    </Text>
-                    <View style={styles.confirmationActions}>
-                      <Pressable
-                        accessibilityRole="button"
-                        disabled={isPhotoSaving}
-                        onPress={() => setIsConfirmingPhotoRemoval(false)}
-                        style={styles.confirmationCancel}
-                      >
-                        <Text style={styles.confirmationCancelText}>Cancelar</Text>
-                      </Pressable>
-                      <Pressable
-                        accessibilityRole="button"
-                        disabled={isPhotoSaving}
-                        onPress={() => void handleRemovePhoto()}
-                        style={styles.confirmationAccept}
-                      >
-                        <Text style={styles.confirmationAcceptText}>
-                          {isPhotoSaving ? 'Retirando…' : 'Retirar foto'}
-                        </Text>
-                      </Pressable>
-                    </View>
-                  </View>
-                ) : null}
+                <ConfirmationModal
+                  confirmLabel="Retirar foto"
+                  description="La foto dejará de estar disponible para toda la familia. Podrás añadir otra cuando quieras."
+                  icon={<Trash2 color={colors.error} size={24} />}
+                  isPending={isPhotoSaving}
+                  onCancel={() => setIsConfirmingPhotoRemoval(false)}
+                  onConfirm={() => void handleRemovePhoto()}
+                  title="¿Retirar esta foto?"
+                  tone="danger"
+                  visible={isConfirmingPhotoRemoval}
+                />
                 {photoError ? (
                   <Text accessibilityLiveRegion="polite" style={styles.photoError}>
                     {photoError}
@@ -849,17 +829,17 @@ export function BabyProfileScreen({
                 variants={babyAvatarVariants}
                 visible={isAvatarPickerOpen}
               />
-            </View>
 
             {storedBabyId && resourceLinks.some(({ onPress }) => onPress) ? (
-              <View style={[styles.resources, wide && styles.resourcesWide]}>
-                <Text accessibilityRole="header" style={styles.resourceTitle}>Información del bebé</Text>
+              <View style={styles.resources}>
+                <Text accessibilityRole="header" style={styles.resourceTitle}>{lastSavedProfile?.lifeStage === 'expected' ? 'Preparativos' : 'Información del bebé'}</Text>
+                <View style={[styles.resourceList, wide && styles.resourceListWide]}>
                 {resourceLinks.map(({ Icon, label, onPress, tone }) => onPress ? (
                   <Pressable
                     accessibilityRole="button"
                     key={label}
                     onPress={onPress}
-                    style={({ pressed }) => [styles.documentsCard, pressed && styles.photoActionPressed]}
+                    style={({ pressed }) => [styles.documentsCard, wide && styles.documentsCardWide, pressed && styles.photoActionPressed]}
                   >
                     <View style={[styles.documentsIcon, tone]}>
                       <Icon color={colors.text} size={20} />
@@ -868,6 +848,7 @@ export function BabyProfileScreen({
                     <ChevronRight color={colors.primaryPressed} size={18} />
                   </Pressable>
                 ) : null)}
+                </View>
               </View>
             ) : null}
           </View>
@@ -889,7 +870,7 @@ export function BabyProfileScreen({
                 </Pressable>
               </View>
               <View style={styles.profileFacts}>
-                {storedProfileFacts.map(({ label, value }) => (
+                {storedProfileFacts.filter(({ label }) => lastSavedProfile.lifeStage === 'born' || label !== 'Medidas al nacer').map(({ label, value }) => (
                   <View key={label} style={styles.profileFact}>
                     <Text style={styles.photoHint}>{label}</Text>
                     <Text style={styles.photoTitle}>{value}</Text>
@@ -1322,9 +1303,9 @@ const styles = createThemedStyleSheet((colors) => ({
     width: '100%',
   },
   profileOverview: { gap: spacing.md },
-  profileOverviewWide: { alignItems: 'flex-start', flexDirection: 'row' },
-  profileColumn: { flex: 1, gap: spacing.md, minWidth: 0 },
-  profileHeading: { gap: spacing.xs },
+  resourceList: { gap: spacing.sm },
+  resourceListWide: { flexDirection: 'row', flexWrap: 'wrap' },
+  documentsCardWide: { flexBasis: '48%', flexGrow: 1 },
   profileTitle: { color: colors.text, fontSize: 26, fontWeight: '900' },
   profileStage: { color: colors.primaryPressed, fontSize: 13, fontWeight: '800' },
   profileDetails: {
@@ -1340,7 +1321,7 @@ const styles = createThemedStyleSheet((colors) => ({
   profileFact: { backgroundColor: colors.surfaceMuted, borderRadius: radius.md, flexBasis: 140, flexGrow: 1, gap: spacing.xs, padding: spacing.sm },
   profileFields: { gap: spacing.lg },
   resources: { gap: spacing.sm },
-  resourcesWide: { flex: 1, minWidth: 0 },
+
   resourceTitle: { color: colors.text, fontSize: 18, fontWeight: '900' },
   documentsTone: { backgroundColor: colors.aquaSoft },
   contactsTone: { backgroundColor: colors.butterSoft },
@@ -1372,13 +1353,7 @@ const styles = createThemedStyleSheet((colors) => ({
   photoCopy: { flex: 1, minWidth: 0 },
   photoTitle: { color: colors.text, fontSize: 15, fontWeight: '800' },
   photoHint: { color: colors.textMuted, fontSize: 12, lineHeight: 17, marginTop: 2 },
-  privateBadge: {
-    backgroundColor: colors.aquaSoft,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  privateBadgeText: { color: colors.primaryPressed, fontSize: 10, fontWeight: '900' },
+
   photoActions: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -1402,17 +1377,12 @@ const styles = createThemedStyleSheet((colors) => ({
     alignItems: 'center',
     flexDirection: 'row',
     gap: spacing.xs,
-    minHeight: 36,
+    minHeight: 48,
     paddingHorizontal: spacing.xs,
   },
   photoRemoveText: { color: colors.error, fontSize: 12, fontWeight: '800' },
   photoSaveFirst: { color: colors.textMuted, fontSize: 11, marginTop: spacing.sm },
-  photoConfirmation: {
-    backgroundColor: colors.peach,
-    borderRadius: radius.md,
-    gap: spacing.sm,
-    padding: spacing.lg,
-  },
+
   photoError: { color: colors.error, fontSize: 12, lineHeight: 17 },
   documentsCard: {
     alignItems: 'center',
