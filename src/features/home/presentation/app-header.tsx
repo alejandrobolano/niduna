@@ -64,7 +64,7 @@ export function AppHeader({
           onChangeBaby={onChangeBaby}
           onChangeFamily={onChangeFamily}
         />
-        {accountContent}
+        <View style={styles.account}>{accountContent}</View>
       </View>
     </View>
   );
@@ -95,4 +95,5 @@ const styles = createThemedStyleSheet((colors) => ({
     justifyContent: 'flex-start',
   },
   contextCompact: { flex: 1, minWidth: 0 },
+  account: { flexShrink: 0 },
 }));

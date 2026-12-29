@@ -38,7 +38,7 @@ export default function SettingsRoute() {
       return;
     }
 
-    router.replace('/');
+    router.replace('/relevo');
   }, [router]);
 
   if (status === 'loading') {
@@ -59,7 +59,7 @@ export default function SettingsRoute() {
       }
       onReplayOnboarding={() => {
         requestGuidedOnboardingReplay(session.user.id);
-        router.replace('/');
+        router.replace('/relevo');
       }}
       userId={session.user.id}
     />

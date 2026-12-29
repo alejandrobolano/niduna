@@ -34,7 +34,7 @@ export default function HelpRoute() {
       onBack={goBack}
       onReplayOnboarding={() => {
         requestGuidedOnboardingReplay(session.user.id);
-        router.replace('/');
+        router.replace('/relevo');
       }}
     />
   );

@@ -1,4 +1,4 @@
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 import {
   type ReactNode,
   useCallback,
@@ -80,6 +80,7 @@ import {
   resolveAccessibleAppSection,
 } from '@/features/home/domain/app-section-access';
 import type { AppSection } from '@/features/home/domain/app-section';
+import { appSectionPaths, resolveRequestedAppSection } from '@/features/home/domain/app-section-paths';
 import {
   AppSectionNavigation,
   bottomNavigationContentHeight,
@@ -142,16 +143,37 @@ async function exportCareSummaryReport(
 function ignoreCareQuickAction(_: CareWidgetAction): void {}
 function ignoreOpenHandoff(): void {}
 
-export default function IndexRoute() {
+export function NidunaShell() {
   const { session, status } = useAuth();
   const { scheme } = useThemePreference();
-  const params = useLocalSearchParams<{
+  const pathname = usePathname();
+  const params = useGlobalSearchParams<{
     babyId?: string;
     careAction?: string;
     createBaby?: string;
     section?: string;
   }>();
-  const initialCareAction = parseCareWidgetAction(params.careAction);
+  const requestedSection = resolveRequestedAppSection(pathname, params.section);
+  const [lastCareLocation, setLastCareLocation] = useState({
+    section: requestedSection ?? 'handoff',
+    babyId: params.babyId,
+    careAction: params.careAction,
+    createBaby: params.createBaby,
+  });
+  if (requestedSection && (
+    requestedSection !== lastCareLocation.section ||
+    params.babyId !== lastCareLocation.babyId ||
+    params.careAction !== lastCareLocation.careAction ||
+    params.createBaby !== lastCareLocation.createBaby
+  )) {
+    setLastCareLocation({
+      section: requestedSection,
+      babyId: params.babyId,
+      careAction: params.careAction,
+      createBaby: params.createBaby,
+    });
+  }
+  const initialCareAction = parseCareWidgetAction(lastCareLocation.careAction);
 
   if (status === 'loading') {
     return <AuthLoadingScreen />;
@@ -179,12 +201,10 @@ export default function IndexRoute() {
   return (
     <AuthenticatedApp
       colorScheme={scheme}
-      initialBabyId={params.babyId}
+      initialBabyId={lastCareLocation.babyId}
       initialCareAction={initialCareAction}
-      initialCreateBaby={params.createBaby === '1'}
-      initialSection={
-        initialCareAction ? 'handoff' : resolveInitialSection(params.section)
-      }
+      initialCreateBaby={lastCareLocation.createBaby === '1'}
+      section={initialCareAction ? 'handoff' : lastCareLocation.section}
       key={session.user.id}
       user={session.user}
     />
@@ -196,27 +216,23 @@ function AuthenticatedApp({
   initialBabyId,
   initialCareAction,
   initialCreateBaby,
-  initialSection,
+  section,
   user,
 }: {
   colorScheme: AppColorScheme;
   initialBabyId?: string;
   initialCareAction?: CareWidgetAction;
   initialCreateBaby: boolean;
-  initialSection: AppSection;
+  section: AppSection;
   user: AuthenticatedUser;
 }) {
   const { unit: feedingVolumeUnit } = useFeedingVolumePreference();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const [section, setSection] = useState<AppSection>(initialSection);
-  const [pendingCareAction, setPendingCareAction] = useState(() =>
-    initialCareAction
-      ? createCareWidgetActionRequest(initialCareAction)
-      : undefined,
-  );
-  const [isCreatingBaby, setIsCreatingBaby] = useState(initialCreateBaby);
+  const pathname = usePathname();
+  const [pendingCareAction, setPendingCareAction] = useState<ReturnType<typeof createCareWidgetActionRequest>>();
+  const isCreatingBaby = section === 'baby' && initialCreateBaby;
   const [newBabyFormVersion, setNewBabyFormVersion] = useState(0);
   const [onboardingState, setOnboardingState] = useState<
     GuidedOnboardingState | undefined
@@ -284,35 +300,35 @@ function AuthenticatedApp({
     onboardingShouldStart && !onboardingSessionFinished;
 
   const navigateToSection = useCallback(
-    (nextSection: AppSection, createBaby = false) => {
+    (nextSection: AppSection, createBaby = false, replace = false) => {
       const accessibleSection = resolveAccessibleAppSection(
         nextSection,
         activeBabyLifeStage,
       );
-      setSection(accessibleSection);
-      setIsCreatingBaby(createBaby);
-      router.setParams({
-        createBaby: createBaby ? '1' : undefined,
-        section: accessibleSection,
-      });
+      const nextPath = appSectionPaths[accessibleSection];
+      if (pathname === nextPath) {
+        router.setParams({ createBaby: createBaby ? '1' : undefined });
+        return;
+      }
+      const href = { pathname: nextPath, params: createBaby ? { createBaby: '1' } : {} };
+      if (replace) router.replace(href);
+      else router.navigate(href);
     },
-    [activeBabyLifeStage, router],
+    [activeBabyLifeStage, pathname, router],
   );
 
   const showOnboardingStep = useCallback(
     (step: GuidedOnboardingStep) => {
       if (step.section) {
-        navigateToSection(step.section);
+        navigateToSection(step.section, false, true);
       }
     },
     [navigateToSection],
   );
 
   const navigateToCareHandoff = useCallback(() => {
-    setSection('handoff');
-    setIsCreatingBaby(false);
-    router.setParams({ createBaby: undefined, section: 'handoff' });
-  }, [router]);
+    navigateToSection('handoff');
+  }, [navigateToSection]);
 
   const selectCareTarget = useCallback(
     (babyId: string | undefined, requireRecordingPermission: boolean) => {
@@ -449,12 +465,12 @@ function AuthenticatedApp({
   }
 
   function changeFamily(familyId: string) {
-    navigateToSection(section);
+    if (isCreatingBaby) navigateToSection(section, false, true);
     context.changeFamily(familyId);
   }
 
   function changeBaby(babyId: string) {
-    navigateToSection(section);
+    if (isCreatingBaby) navigateToSection(section, false, true);
     context.changeBaby(babyId);
   }
 
@@ -617,8 +633,8 @@ function AuthenticatedApp({
         canCreateBaby={canManageBabies}
         contactRepository={supabaseBabyContactRepository}
         contractionRepository={supabaseContractionRepository}
-        initialAction={canRecordCare ? pendingCareAction?.action : undefined}
-        key={`${context.activeBaby?.id ?? `${activeFamily.id}:empty`}:${pendingCareAction?.id ?? 'default'}`}
+        initialAction={canRecordCare ? pendingCareAction?.action ?? initialCareAction : undefined}
+        key={`${context.activeBaby?.id ?? `${activeFamily.id}:empty`}:${pendingCareAction?.id ?? initialCareAction ?? 'default'}`}
         onExternalActionHandled={clearPendingCareAction}
         onDashboardLoaded={handleWidgetDashboardLoaded}
         onOpenBabyProfile={() => changeSection('baby')}
@@ -820,20 +836,6 @@ function AuthenticatedApp({
       />
     ),
   );
-}
-
-function resolveInitialSection(value: string | undefined): AppSection {
-  return value === 'history' ||
-    value === 'summary' ||
-    value === 'baby' ||
-    value === 'documents' ||
-    value === 'contacts' ||
-    value === 'expenses' ||
-    value === 'medications' ||
-    value === 'family' ||
-    value === 'activity'
-    ? value
-    : 'handoff';
 }
 
 const styles = createThemedStyleSheet((colors) => ({

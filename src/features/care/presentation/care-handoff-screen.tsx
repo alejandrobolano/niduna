@@ -604,6 +604,7 @@ function DashboardContent({
   const dashboardOffset = useRef(0);
   const quickActionsLocalLayout = useRef<LayoutRectangle | null>(null);
   const wide = width >= 900;
+  const stackActivityHeading = width < 360 || fontScale >= 1.5;
   const summaryColumns = width < 360 || fontScale >= 1.5 ? 1 : width < 760 ? 2 : 4;
   const dashboardSectionsOffset = useRef(0);
   const snapshot = useMemo(
@@ -800,7 +801,7 @@ function DashboardContent({
         }}
         style={[styles.dashboardSections, wide && styles.dashboardSectionsWide]}
       >
-        {dashboard.canRecord || (wide && storiesContent) ? (
+        {dashboard.canRecord || storiesContent ? (
           <View style={[styles.actionsColumn, wide && styles.actionsColumnWide]}>
             {dashboard.canRecord ? (
               <View
@@ -817,12 +818,12 @@ function DashboardContent({
                 />
               </View>
             ) : null}
-            {wide ? storiesContent : null}
+            {storiesContent}
           </View>
         ) : null}
         <View style={[styles.panel, wide && styles.activityColumn]}>
-          <View style={styles.sectionHeading}>
-            <View>
+          <View style={[styles.sectionHeading, stackActivityHeading && styles.sectionHeadingStack]}>
+            <View style={styles.sectionHeadingCopy}>
               <Text accessibilityRole="header" style={styles.sectionTitle}>Actividad reciente</Text>
               <Text style={styles.sectionSubtitle}>
                 Los últimos cuidados para preparar el relevo.
@@ -900,7 +901,6 @@ function DashboardContent({
           </View>
         </View>
       </View>
-      {!wide ? storiesContent : null}
     </View>
   );
 }
@@ -1339,12 +1339,13 @@ const styles = createThemedStyleSheet((colors) => ({
     padding: spacing.lg,
   },
   sectionHeading: {
-    alignItems: 'flex-end',
+    alignItems: 'center',
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: spacing.md,
     justifyContent: 'space-between',
   },
+  sectionHeadingCopy: { flex: 1, minWidth: 0 },
+  sectionHeadingStack: { alignItems: 'stretch', flexDirection: 'column' },
   sectionTitle: {
     color: colors.text,
     fontSize: 21,
@@ -1523,6 +1524,7 @@ const styles = createThemedStyleSheet((colors) => ({
     fontWeight: '900',
   },
   sectionActions: {
+    flexShrink: 0,
     alignItems: 'center',
     flexDirection: 'row',
     gap: spacing.sm,

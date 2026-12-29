@@ -258,7 +258,7 @@ const styles = createThemedStyleSheet((colors) => ({
     width: 34,
   },
   contextAvatarText: { color: colors.coral, fontSize: 13, fontWeight: '900' },
-  contextButtonCompact: { flex: 1, maxWidth: 260, minWidth: 0 },
+  contextButtonCompact: { flex: 1, minWidth: 0 },
   contextCopy: { flex: 1 },
   contextName: { color: colors.text, fontSize: 13, fontWeight: '900' },
   contextFamily: { color: colors.textMuted, fontSize: 10, marginTop: 1 },
