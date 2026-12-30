@@ -557,12 +557,9 @@ export function FamilyStoriesStrip({
 
   return (
     <View style={styles.container}>
-      <View style={styles.heading}>
-        <View>
-          <Text style={styles.eyebrow}>Momentos de hoy</Text>
-          <Text style={styles.title}>Historias de la familia</Text>
-        </View>
-        {isLoading ? <ActivityIndicator color={colors.primary} /> : null}
+      <View>
+        <Text style={styles.eyebrow}>Momentos de hoy</Text>
+        <Text style={styles.title}>Historias de la familia</Text>
       </View>
       <ScrollView contentContainerStyle={styles.bubbles} horizontal showsHorizontalScrollIndicator={false}>
         {canPublish ? (
@@ -573,6 +570,17 @@ export function FamilyStoriesStrip({
             </View>
             <Text numberOfLines={1} style={styles.bubbleLabel}>{isUploading ? 'Publicando…' : 'Tu historia'}</Text>
           </Pressable>
+        ) : null}
+        {isLoading && !groups.length ? (
+          <View accessible accessibilityLabel="Cargando historias" accessibilityRole="progressbar"
+            accessibilityState={{ busy: true }} style={styles.loadingRow}>
+            {[0, 1, 2].map((index) => (
+              <View key={index} style={styles.bubbleAction}>
+                <View style={styles.loadingAvatar} />
+                <View style={styles.loadingName} />
+              </View>
+            ))}
+          </View>
         ) : null}
         {groups.map((group) => (
           <Pressable key={group.author.id} onPress={() => setSelectedAuthorId(group.author.id)} style={styles.bubbleAction}>
@@ -585,11 +593,16 @@ export function FamilyStoriesStrip({
           </Pressable>
         ))}
       </ScrollView>
+      {!isLoading && !groups.length && !canPublish && !error ? (
+        <Text style={styles.bubbleLabel}>Hoy todavía no hay historias.</Text>
+      ) : null}
       {error ? (
         <View style={styles.errorRow}>
           <Text style={styles.errorText}>{error}</Text>
           <Pressable
             accessibilityLabel="Reintentar"
+            accessibilityRole="button"
+            style={styles.retry}
             disabled={isUploading}
             onPress={() => pendingMedia ? void uploadStory(pendingMedia) : void loadStories()}
           >
@@ -613,7 +626,10 @@ export function FamilyStoriesStrip({
 
 const styles = createThemedStyleSheet((colors) => ({
   container: { backgroundColor: colors.surface, borderRadius: radius.lg, gap: spacing.md, padding: spacing.lg },
-  heading: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
+  loadingRow: { flexDirection: 'row', gap: spacing.md },
+  loadingAvatar: { backgroundColor: colors.surfaceMuted, borderRadius: radius.pill, height: 62, width: 62 },
+  loadingName: { backgroundColor: colors.surfaceMuted, borderRadius: radius.pill, height: 12, width: 44 },
+  retry: { alignItems: 'center', justifyContent: 'center', height: 48, width: 48 },
   eyebrow: { color: colors.primaryPressed, fontSize: 11, fontWeight: '900', letterSpacing: 1, textTransform: 'uppercase' },
   title: { color: colors.text, fontSize: 19, fontWeight: '900', marginTop: 2 },
   bubbles: { gap: spacing.md, paddingRight: spacing.md },

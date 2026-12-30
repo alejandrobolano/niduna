@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { buildBabyContactVCard } from '@/features/baby-contacts/application/baby-contact-vcard';
 import type { BabyContact } from '@/features/baby-contacts/domain/baby-contact';
-import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
+import { colors, createThemedStyleSheet, modalCloseTarget, radius, spacing } from '@/shared/presentation/theme';
 
 interface BabyContactQrModalProps {
   contact?: BabyContact;
@@ -149,14 +149,7 @@ const styles = createThemedStyleSheet((colors) => ({
     justifyContent: 'center',
     width: 48,
   },
-  closeButton: {
-    alignItems: 'center',
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.pill,
-    height: 42,
-    justifyContent: 'center',
-    width: 42,
-  },
+  closeButton: { ...modalCloseTarget, backgroundColor: colors.surfaceMuted },
   copy: { gap: spacing.sm },
   eyebrow: {
     color: colors.primaryPressed,

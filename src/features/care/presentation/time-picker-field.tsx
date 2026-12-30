@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 
 import { TimeWheelPicker } from '@/features/care/presentation/time-wheel-picker';
-import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
+import { colors, createThemedStyleSheet, modalCloseTarget, radius, spacing } from '@/shared/presentation/theme';
 
 interface TimePickerFieldProps {
   hour: string;
@@ -178,14 +178,7 @@ const styles = createThemedStyleSheet((colors) => ({
   },
   eyebrow: { color: colors.coral, fontSize: 10, fontWeight: '900', letterSpacing: 1.5 },
   title: { color: colors.text, fontSize: 21, fontWeight: '900', marginTop: spacing.xs },
-  closeButton: {
-    alignItems: 'center',
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.pill,
-    height: 40,
-    justifyContent: 'center',
-    width: 40,
-  },
+  closeButton: { ...modalCloseTarget, backgroundColor: colors.surfaceMuted },
   picker: { marginTop: spacing.xl },
   confirmButton: {
     alignItems: 'center',

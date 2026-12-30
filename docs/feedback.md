@@ -1,5 +1,7 @@
 # Public feedback
 
+Set the runtime secret NIDUNA_FEEDBACK_ENABLED to true or false on each Worker. When unset, only dev.niduna.com enables feedback. GET /api/feedback returns the switch when the account panel opens. Disabled Workers also reject direct posts from older clients.
+
 The account menu opens a preview and requires a separate public confirmation. The Worker at POST /api/feedback validates the signed-in user against Supabase Auth. No feedback is stored there. The repository and category IDs are fixed server-side. Both environments publish to the same public Discussions board as the GitHub App, without sending the user's account fields.
 
 1. Register a private GitHub App without webhooks or user authorization. Grant only Discussions read/write and the mandatory Metadata read permission. Install on alejandrobolano/niduna only.

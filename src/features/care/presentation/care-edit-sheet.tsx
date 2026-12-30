@@ -2,7 +2,6 @@ import { X } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   Text,
@@ -39,8 +38,9 @@ import { formatCareDuration } from '@/features/care/domain/care-time';
 import { formatFeedingVolumeInput, getFeedingVolumeInputHint, getFeedingVolumeUnitLabel, parseFeedingVolumeInput } from '@/features/care/domain/feeding-volume';
 import { useFeedingVolumePreference } from '@/features/care/presentation/feeding-volume-preference-provider';
 import { formatGramsAsKilogramsInput } from '@/shared/domain/weight';
+import { SheetModal } from '@/shared/presentation/sheet-modal';
 import { dateToIso } from '@/shared/presentation/date';
-import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
+import { colors, createThemedStyleSheet, modalCloseTarget, radius, spacing } from '@/shared/presentation/theme';
 import { KeyboardAwareScrollView } from '@/shared/presentation/keyboard-aware-scroll-view';
 import type { TextSuggestionRepository } from '@/features/text-suggestions/application/text-suggestion-repository';
 import { AutocompleteTextField } from '@/features/text-suggestions/presentation/autocomplete-text-field';
@@ -200,7 +200,7 @@ export function CareEditSheet({
   }
 
   return (
-    <Modal animationType="slide" onRequestClose={onClose} transparent visible>
+    <SheetModal onRequestClose={onClose} transparent visible>
       <KeyboardAvoidingView
         behavior={
           Platform.OS === 'ios'
@@ -307,7 +307,7 @@ export function CareEditSheet({
           </KeyboardAwareScrollView>
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </SheetModal>
   );
 }
 
@@ -318,7 +318,7 @@ const styles = createThemedStyleSheet((colors) => ({
   heading: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: spacing.xl, paddingTop: spacing.lg },
   eyebrow: { color: colors.coral, fontSize: 11, fontWeight: '900', letterSpacing: 1.2, textTransform: 'uppercase' },
   title: { color: colors.text, fontSize: 24, fontWeight: '900', marginTop: spacing.xs },
-  closeButton: { alignItems: 'center', backgroundColor: colors.surfaceMuted, borderRadius: radius.pill, height: 40, justifyContent: 'center', width: 40 },
+  closeButton: { ...modalCloseTarget, backgroundColor: colors.surfaceMuted },
   form: { gap: spacing.lg, padding: spacing.xl },
   error: { color: colors.error, fontSize: 12, fontWeight: '700' },
   durationSummary: { alignItems: 'center', backgroundColor: colors.lavenderSoft, borderRadius: radius.md, flexDirection: 'row', justifyContent: 'space-between', padding: spacing.md },

@@ -7,6 +7,8 @@ versión correspondiente.
 
 ## Unreleased
 
+- Mejoramos la carga de Historias y del resumen de Registro, los controles de cierre y la lectura de la introducción en pantallas pequeñas.
+
 - Desde el panel de cuenta puedes consultar GitHub Discussions, publicar comentarios a través del bot de Niduna sin compartir tu perfil ni tu correo, o escribir en privado a soporte.
 
 - Mantiene la cabecera visible al cargar Relevo, Bebé y Familia, mejora el correo en el panel de cuenta y separa la actividad al cambiar de familia.

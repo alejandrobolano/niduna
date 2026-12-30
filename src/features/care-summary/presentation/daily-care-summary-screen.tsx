@@ -297,7 +297,15 @@ export function DailyCareSummaryScreen({
 
               {error ? <Text style={styles.error}>{error}</Text> : null}
               {isLoading && !report ? (
-                <Text style={styles.loading}>Preparando el resumen…</Text>
+                <View accessible accessibilityLabel="Preparando el resumen" accessibilityRole="progressbar"
+                  accessibilityState={{ busy: true }} style={styles.cards}>
+                  {[0, 1, 2, 3].map((index) => (
+                    <View key={index} style={[styles.card, styles.loadingCard]}>
+                      <View style={styles.loadingTitle} />
+                      <View style={styles.loadingDetail} />
+                    </View>
+                  ))}
+                </View>
               ) : report && summary ? (
                 <>
                   <View style={styles.cards}>
@@ -473,7 +481,9 @@ const styles = createThemedStyleSheet((colors) => ({
   emptyText: { color: colors.textMuted, fontSize: 13 },
   emptyTitle: { color: colors.text, fontSize: 20, fontWeight: '900' },
   error: { color: colors.error, fontSize: 12 },
-  loading: { color: colors.textMuted, fontSize: 13, paddingVertical: spacing.xl, textAlign: 'center' },
+  loadingCard: { borderTopColor: colors.surfaceMuted, minHeight: 134, justifyContent: 'center' },
+  loadingTitle: { backgroundColor: colors.border, borderRadius: radius.pill, width: '45%', height: 16 },
+  loadingDetail: { backgroundColor: colors.surfaceMuted, borderRadius: radius.pill, width: '80%', height: 14 },
   loadingInline: { color: colors.textMuted, fontSize: 12, textAlign: 'center' },
   measurementCard: { alignItems: 'center', backgroundColor: colors.surface, borderRadius: radius.lg, flexDirection: 'row', gap: spacing.lg, padding: spacing.lg },
   measurementCopy: { flex: 1, gap: spacing.xs },

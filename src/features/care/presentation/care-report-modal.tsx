@@ -8,14 +8,13 @@ import {
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  Modal,
   Pressable,
   ScrollView,
   Text,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-
+import { SheetModal } from '@/shared/presentation/sheet-modal';
 import type { BabyContact } from '@/features/baby-contacts/domain/baby-contact';
 import {
   careReportColumns,
@@ -25,6 +24,7 @@ import type { CareEvent } from '@/features/care/domain/care-event';
 import {
   colors,
   createThemedStyleSheet,
+  modalCloseTarget,
   radius,
   spacing,
 } from '@/shared/presentation/theme';
@@ -95,8 +95,7 @@ export function CareReportModal({
   const disabled = isGenerating || isLoading || events.length === 0 || columns.size === 0;
 
   return (
-    <Modal
-      animationType="slide"
+    <SheetModal
       onRequestClose={close}
       statusBarTranslucent
       transparent
@@ -256,7 +255,7 @@ export function CareReportModal({
           </View>
         </View>
       </SafeAreaView>
-    </Modal>
+    </SheetModal>
   );
 }
 
@@ -303,14 +302,7 @@ const styles = createThemedStyleSheet((colors) => ({
   eyebrow: { color: colors.coralPressed, fontSize: 10, fontWeight: '900', letterSpacing: 1.6 },
   title: { color: colors.text, fontSize: 25, fontWeight: '900', marginTop: spacing.xs },
   subtitle: { color: colors.textMuted, fontSize: 13, lineHeight: 19, marginTop: spacing.sm },
-  close: {
-    alignItems: 'center',
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.pill,
-    height: 44,
-    justifyContent: 'center',
-    width: 44,
-  },
+  close: { ...modalCloseTarget, backgroundColor: colors.surfaceMuted },
   content: { gap: spacing.lg, paddingHorizontal: spacing.xl, paddingBottom: spacing.xl },
   scopeCard: {
     alignItems: 'center',

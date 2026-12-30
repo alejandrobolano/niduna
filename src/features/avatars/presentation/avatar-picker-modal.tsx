@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { AnimalAvatarVariant } from '@/features/avatars/domain/avatar';
 import { AnimalAvatar } from '@/features/avatars/presentation/animal-avatar';
-import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
+import { colors, createThemedStyleSheet, modalCloseTarget, radius, spacing } from '@/shared/presentation/theme';
 
 const labels: Record<AnimalAvatarVariant, string> = {
   rabbit: 'Conejito',
@@ -117,13 +117,13 @@ export function AvatarPickerModal<T extends AnimalAvatarVariant>({
 const styles = createThemedStyleSheet((colors) => ({
   root: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { backgroundColor: 'rgba(16, 24, 48, 0.58)', bottom: 0, left: 0, position: 'absolute', right: 0, top: 0 },
-  safeArea: { justifyContent: 'flex-end' },
-  sheet: { alignSelf: 'center', backgroundColor: colors.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, gap: spacing.lg, maxWidth: 620, padding: spacing.xl, width: '100%' },
+  safeArea: { justifyContent: 'flex-end', maxHeight: '100%' },
+  sheet: { alignSelf: 'center', backgroundColor: colors.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, flexShrink: 1, gap: spacing.lg, maxHeight: '100%', maxWidth: 620, padding: spacing.xl, width: '100%' },
   heading: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
   headingCopy: { flex: 1, gap: spacing.xs },
   eyebrow: { color: colors.coral, fontSize: 11, fontWeight: '900', letterSpacing: 1.6 },
   title: { color: colors.text, fontSize: 23, fontWeight: '900' },
-  closeButton: { alignItems: 'center', backgroundColor: colors.background, borderRadius: radius.pill, height: 44, justifyContent: 'center', width: 44 },
+  closeButton: { ...modalCloseTarget, backgroundColor: colors.background },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   option: { alignItems: 'center', backgroundColor: colors.background, borderColor: colors.border, borderRadius: radius.lg, borderWidth: 1, gap: spacing.xs, minWidth: 104, padding: spacing.md, position: 'relative' },
   optionSelected: { borderColor: colors.coral, borderWidth: 2 },

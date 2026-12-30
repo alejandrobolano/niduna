@@ -72,6 +72,11 @@ export default {
     if (url.pathname !== '/api/feedback') return env.ASSETS.fetch(request);
     const origin = request.headers.get('Origin');
     if (origin && origin !== url.origin) return reply(403);
+    const enabled = env.NIDUNA_FEEDBACK_ENABLED === undefined
+      ? url.hostname === 'dev.niduna.com'
+      : env.NIDUNA_FEEDBACK_ENABLED === 'true';
+    if (request.method === 'GET') return reply(200, { enabled });
+    if (!enabled) return reply(503);
     try {
       return await submit(request, env);
     } catch {

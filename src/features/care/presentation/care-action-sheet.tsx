@@ -2,7 +2,6 @@ import { Check, MoonStar, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   Text,
@@ -45,7 +44,8 @@ import {
 import { CareEntryTimeField } from '@/features/care/presentation/care-entry-time-field';
 import { useFeedingVolumePreference } from '@/features/care/presentation/feeding-volume-preference-provider';
 import { RecentValueChips } from '@/features/care/presentation/recent-value-chips';
-import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
+import { SheetModal } from '@/shared/presentation/sheet-modal';
+import { colors, createThemedStyleSheet, modalCloseTarget, radius, spacing } from '@/shared/presentation/theme';
 import { KeyboardAwareScrollView } from '@/shared/presentation/keyboard-aware-scroll-view';
 import type { TextSuggestionRepository } from '@/features/text-suggestions/application/text-suggestion-repository';
 import { AutocompleteTextField } from '@/features/text-suggestions/presentation/autocomplete-text-field';
@@ -306,8 +306,7 @@ export function CareActionSheet({
   const buttonLabel = openSleep && action === 'sleep' ? 'Se despertó' : 'Guardar registro';
 
   return (
-    <Modal
-      animationType="slide"
+    <SheetModal
       onRequestClose={handleClose}
       transparent
       visible={Boolean(action)}
@@ -564,7 +563,7 @@ export function CareActionSheet({
           </KeyboardAwareScrollView>
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </SheetModal>
   );
 }
 
@@ -612,14 +611,7 @@ const styles = createThemedStyleSheet((colors) => ({
     fontWeight: '900',
     marginTop: spacing.xs,
   },
-  closeButton: {
-    alignItems: 'center',
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.pill,
-    height: 40,
-    justifyContent: 'center',
-    width: 40,
-  },
+  closeButton: { ...modalCloseTarget, backgroundColor: colors.surfaceMuted },
   form: {
     gap: spacing.lg,
     padding: spacing.xl,

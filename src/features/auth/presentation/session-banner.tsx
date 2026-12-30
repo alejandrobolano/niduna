@@ -11,11 +11,13 @@ import type { FamilyRelationship } from '@/features/family/domain/family';
 import { AnimalAvatar } from '@/features/avatars/presentation/animal-avatar';
 import { ThemePreferenceControl } from '@/shared/presentation/theme-preference-control';
 import { FeedbackModal } from '@/features/feedback/presentation/feedback-modal';
+import { isFeedbackEnabled } from '@/features/feedback/infrastructure/publish-feedback';
 import { useWebModalPresence } from '@/shared/presentation/use-web-modal-presence';
 import { useThemePreference } from '@/shared/presentation/theme-preference-provider';
 import {
   colors,
   createThemedStyleSheet,
+  modalCloseTarget,
   getColors,
   radius,
   spacing,
@@ -29,6 +31,28 @@ interface SessionBannerProps {
   relationship?: FamilyRelationship;
   onOpenAccountSettings: () => void;
   onOpenFamilyActivity?: () => void;
+}
+
+function FeedbackLink({ onPress }: { onPress: () => void }) {
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    void isFeedbackEnabled(controller.signal).then(setEnabled).catch(() => setEnabled(false));
+    return () => controller.abort();
+  }, []);
+
+  if (!enabled) return null;
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress}
+      style={({ pressed }) => [styles.activityLink, pressed && styles.buttonPressed]}>
+      <View style={styles.activityIcon}><MessageSquarePlus color={colors.primaryPressed} size={19} /></View>
+      <View style={styles.copy}>
+        <Text style={styles.linkTitle}>Enviar comentarios</Text>
+        <Text style={styles.linkText}>Ideas y preguntas en GitHub Discussions</Text>
+      </View>
+      <ChevronRight color={colors.textMuted} size={18} />
+    </Pressable>
+  );
 }
 
 export function SessionBanner({
@@ -179,15 +203,7 @@ export function SessionBanner({
                     <ChevronRight color={colors.textMuted} size={18} />
                   </Pressable>
                 ) : null}
-                <Pressable accessibilityRole="button" style={styles.activityLink}
-                  onPress={() => { setIsOpen(false); setFeedbackOpen(true); }}>
-                  <View style={styles.activityIcon}><MessageSquarePlus color={colors.primaryPressed} size={19} /></View>
-                  <View style={styles.copy}>
-                    <Text style={styles.linkTitle}>Enviar comentarios</Text>
-                    <Text style={styles.linkText}>Ideas y preguntas en GitHub Discussions</Text>
-                  </View>
-                  <ChevronRight color={colors.textMuted} size={18} />
-                </Pressable>
+                {mounted ? <FeedbackLink onPress={() => { setIsOpen(false); setFeedbackOpen(true); }} /> : null}
                 {error ? (
                   <Text accessibilityLiveRegion="polite" style={styles.error}>
                     {error}
@@ -278,14 +294,7 @@ const styles = createThemedStyleSheet((colors) => ({
     fontWeight: '900',
     letterSpacing: 1.8,
   },
-  closeButton: {
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radius.pill,
-    height: 48,
-    justifyContent: 'center',
-    width: 48,
-  },
+  closeButton: { ...modalCloseTarget, backgroundColor: colors.surface },
   identity: {
     flexWrap: 'wrap',
     alignItems: 'center',

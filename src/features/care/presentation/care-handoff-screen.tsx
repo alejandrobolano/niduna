@@ -18,7 +18,6 @@ import {
 } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  Modal,
   Pressable,
   ScrollView,
   Text,
@@ -72,6 +71,7 @@ import { shouldShowQuickActionAccess } from '@/features/care/presentation/quick-
 import type { ContractionRepository } from '@/features/contractions/application/contraction-repository';
 import { PrenatalContractionTracker } from '@/features/contractions/presentation/prenatal-contraction-tracker';
 import type { TextSuggestionRepository } from '@/features/text-suggestions/application/text-suggestion-repository';
+import { SheetModal } from '@/shared/presentation/sheet-modal';
 import { NuniMascot } from '@/shared/presentation/nuni-mascot';
 import { ScreenSkeleton } from '@/shared/presentation/loading-skeleton';
 import { ScreenHero } from '@/shared/presentation/screen-hero';
@@ -79,7 +79,7 @@ import {
   appScreenSafeAreaEdges,
   floatingActionContentBottomPadding,
 } from '@/shared/presentation/app-screen-layout';
-import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
+import { colors, createThemedStyleSheet, modalCloseTarget, radius, spacing } from '@/shared/presentation/theme';
 
 const feedingLabels: Record<FeedingEvent['method'], string> = {
   breast: 'Pecho',
@@ -485,8 +485,7 @@ function QuickActionPicker({
   ];
 
   return (
-    <Modal
-      animationType="slide"
+    <SheetModal
       onRequestClose={onClose}
       statusBarTranslucent
       transparent
@@ -565,7 +564,7 @@ function QuickActionPicker({
           </View>
         </SafeAreaView>
       </View>
-    </Modal>
+    </SheetModal>
   );
 }
 
@@ -1449,14 +1448,7 @@ const styles = createThemedStyleSheet((colors) => ({
     fontWeight: '900',
     lineHeight: 29,
   },
-  pickerCloseButton: {
-    alignItems: 'center',
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.pill,
-    height: 44,
-    justifyContent: 'center',
-    width: 44,
-  },
+  pickerCloseButton: { ...modalCloseTarget, backgroundColor: colors.surfaceMuted },
   pickerOptions: {
     flexDirection: 'row',
     flexWrap: 'wrap',

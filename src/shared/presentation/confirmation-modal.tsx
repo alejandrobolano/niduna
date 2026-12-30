@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
+import { colors, createThemedStyleSheet, modalCloseTarget, radius, spacing } from '@/shared/presentation/theme';
 import { useWebModalPresence } from '@/shared/presentation/use-web-modal-presence';
 
 type ConfirmationTone = 'danger' | 'primary';
@@ -203,14 +203,7 @@ const styles = createThemedStyleSheet((colors) => ({
   },
   dangerIcon: { backgroundColor: colors.peach },
   primaryIcon: { backgroundColor: colors.aquaSoft },
-  closeButton: {
-    alignItems: 'center',
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.pill,
-    height: 48,
-    justifyContent: 'center',
-    width: 48,
-  },
+  closeButton: { ...modalCloseTarget, backgroundColor: colors.surfaceMuted },
   copy: { gap: spacing.sm },
   eyebrow: { fontSize: 11, fontWeight: '900', letterSpacing: 1.4 },
   dangerEyebrow: { color: colors.coralPressed },

@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 
-import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
+import { colors, createThemedStyleSheet, modalCloseTarget, radius, spacing } from '@/shared/presentation/theme';
 import {
   resolveStableBabyAvatar,
   resolveStableMemberAvatar,
@@ -295,14 +295,7 @@ const styles = createThemedStyleSheet((colors) => ({
     letterSpacing: 1.6,
   },
   sheetTitle: { color: colors.text, fontSize: 20, fontWeight: '900', marginTop: spacing.xs },
-  closeButton: {
-    alignItems: 'center',
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.pill,
-    height: 40,
-    justifyContent: 'center',
-    width: 40,
-  },
+  closeButton: { ...modalCloseTarget, backgroundColor: colors.surfaceMuted },
   pressed: { opacity: 0.68, transform: [{ scale: 0.98 }] },
   options: {
     flexDirection: 'row',

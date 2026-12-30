@@ -126,3 +126,11 @@ export const radius = {
   lg: 24,
   pill: 999,
 } as const;
+
+export const modalCloseTarget = {
+  alignItems: 'center',
+  borderRadius: radius.pill,
+  height: 48,
+  justifyContent: 'center',
+  width: 48,
+} as const;

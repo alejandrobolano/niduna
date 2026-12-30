@@ -18,6 +18,26 @@ function send(input, config = env) {
 }
 afterEach(() => vi.unstubAllGlobals());
 
+it.each([
+  ['dev.niduna.com', undefined, true],
+  ['dev.niduna.com', 'false', false],
+  ['app.niduna.com', undefined, false],
+  ['app.niduna.com', 'true', true],
+  ['dev.niduna.com', 'invalid', false],
+])('reports availability on %s with flag %s', async (host, flag, enabled) => {
+  const config = { ...env, NIDUNA_FEEDBACK_ENABLED: flag };
+  const response = await worker.fetch(new Request(`https://${host}/api/feedback`), config);
+  expect(response.headers.get('Cache-Control')).toBe('no-store');
+  expect(await response.json()).toEqual({ enabled });
+});
+
+it('blocks direct posts when feedback is off without contacting any provider', async () => {
+  const request = vi.fn();
+  vi.stubGlobal('fetch', request);
+  expect((await send(draft, { ...env, NIDUNA_FEEDBACK_ENABLED: 'false' })).status).toBe(503);
+  expect(request).not.toHaveBeenCalled();
+});
+
 it.each([['ideas','DIC_kwDOTlH_t84DOtH5'],['general','DIC_kwDOTlH_t84DOtH3'],['q-a','DIC_kwDOTlH_t84DOtH4']])('routes %s without identity fields', async (category, categoryId) => {
   const request = vi.fn()
     .mockResolvedValueOnce(Response.json({ id: 'id', email_confirmed_at: 'date' }))
