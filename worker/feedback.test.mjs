@@ -28,6 +28,7 @@ it.each([['ideas','DIC_kwDOTlH_t84DOtH5'],['general','DIC_kwDOTlH_t84DOtH3'],['q
   const response = await send({ ...draft, category, email: 'private@example.org' });
   expect(response.status).toBe(201);
   const [, [lookup, app], [exchange, scope], [endpoint, post]] = request.mock.calls;
+  for (const options of [app, scope, post]) expect(options.redirect).toBe('manual');
   expect(lookup).toBe('https://api.github.com/repos/alejandrobolano/niduna/installation');
   const [header, claims, signature] = app.headers.Authorization.slice(7).split('.');
   expect(verify('RSA-SHA256', Buffer.from(header + '.' + claims), publicKey, Buffer.from(signature, 'base64url'))).toBe(true);
@@ -39,6 +40,15 @@ it.each([['ideas','DIC_kwDOTlH_t84DOtH5'],['general','DIC_kwDOTlH_t84DOtH3'],['q
   expect(JSON.parse(post.body).variables.input).toEqual({
     repositoryId: 'R_kgDOTlH_tw', categoryId, title: draft.subject, body: '    ' + draft.message,
   });
+});
+
+it('stops on an installation redirect before requesting a token', async () => {
+  const request = vi.fn()
+    .mockResolvedValueOnce(Response.json({ id: 'id', email_confirmed_at: 'date' }))
+    .mockResolvedValueOnce(Response.redirect('https://example.org/'));
+  vi.stubGlobal('fetch', request);
+  expect((await send(draft)).status).toBe(503);
+  expect(request).toHaveBeenCalledTimes(2);
 });
 
 it('never falls back to a personal token when the app is unavailable', async () => {

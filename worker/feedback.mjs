@@ -43,7 +43,7 @@ async function checkAccess(authorization, env) {
 
 async function createDiscussion(draft, token) {
   const result = await fetch('https://api.github.com/graphql', {
-    redirect: 'error',
+    redirect: 'manual',
     method: 'POST',
     headers: {
       Authorization: 'Bearer ' + token,

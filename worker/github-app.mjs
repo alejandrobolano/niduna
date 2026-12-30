@@ -22,7 +22,7 @@ export async function getFeedbackToken(clientId, privateKey) {
       'User-Agent': 'Niduna-Feedback',
       'Content-Type': 'application/json',
     },
-    redirect: 'error',
+    redirect: 'manual',
     signal: AbortSignal.timeout(8000),
   };
   const installation = await fetch('https://api.github.com/repos/alejandrobolano/niduna/installation', options);
