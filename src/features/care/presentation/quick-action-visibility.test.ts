@@ -21,6 +21,14 @@ describe('shouldShowQuickActionAccess', () => {
     ).toBe(true);
   });
 
+  it('shows the floating access when stories push the quick actions below the viewport', () => {
+    const layout = { height: 100, y: 680 };
+    const viewport = { bottomInset: 24, height: 640, scrollOffset: 0, topInset: 8 };
+
+    expect(shouldShowQuickActionAccess(layout, viewport)).toBe(true);
+    expect(shouldShowQuickActionAccess(layout, { ...viewport, scrollOffset: 240 })).toBe(false);
+  });
+
   it('protects the compact bottom action area without reserving the navigation twice', () => {
     expect(
       shouldShowQuickActionAccess(

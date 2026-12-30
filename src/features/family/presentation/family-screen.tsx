@@ -1,3 +1,4 @@
+import { formatExpiry, getOperationMessage } from './family-operation-messages';
 import {
   AlertCircle,
   Crown,
@@ -15,6 +16,7 @@ import {
   ScrollView,
   Share,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -32,7 +34,6 @@ import {
   canTransferFamilyOwnership,
 } from '@/features/family/application/family-member-permissions';
 import {
-  FamilyOperationError,
   type FamilyRepository,
 } from '@/features/family/application/family-repository';
 import {
@@ -52,6 +53,7 @@ import { AnimalAvatar } from '@/features/avatars/presentation/animal-avatar';
 import type { FamilyBabyGroup } from '@/features/family/domain/family-baby-context';
 import { FamilyBabyManagement } from '@/features/family/presentation/family-baby-management';
 import { ConfirmationModal } from '@/shared/presentation/confirmation-modal';
+import { ScreenSkeleton } from '@/shared/presentation/loading-skeleton';
 import { NuniMascot } from '@/shared/presentation/nuni-mascot';
 import { ScreenHero } from '@/shared/presentation/screen-hero';
 import {
@@ -140,31 +142,6 @@ const relationshipLabels: Record<FamilyRelationship, string> = {
   relative: 'Familiar',
 };
 
-function formatExpiry(value: string): string {
-  return new Intl.DateTimeFormat('es-ES', {
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    month: 'short',
-  }).format(new Date(value));
-}
-
-function getOperationMessage(error: unknown): string {
-  if (!(error instanceof FamilyOperationError)) {
-    return 'No pudimos completar la operación. Inténtalo de nuevo.';
-  }
-
-  const messages: Record<FamilyOperationError['reason'], string> = {
-    already_member: 'Ya formas parte de esta familia.',
-    invalid_code: 'El código no tiene un formato válido.',
-    not_allowed: 'Tu rol no permite realizar esta acción.',
-    unavailable: 'El código ha caducado, fue utilizado o está revocado.',
-    unknown: 'No pudimos completar la operación. Inténtalo de nuevo.',
-  };
-
-  return messages[error.reason];
-}
-
 interface FamilyScreenProps {
   babyGroups?: FamilyBabyGroup[];
   dataExportRepository: DataExportRepository;
@@ -186,6 +163,8 @@ export function FamilyScreen({
   topContent,
   userId,
 }: FamilyScreenProps) {
+  const { width, fontScale } = useWindowDimensions();
+  const wide = width >= 860 && fontScale < 1.4;
   const [families, setFamilies] = useState<Family[]>([]);
   const [selectedFamilyId, setSelectedFamilyId] = useState<string>();
   const [isLoading, setIsLoading] = useState(true);
@@ -515,6 +494,7 @@ export function FamilyScreen({
       setOperationSucceeded(true);
       setIsWorking(false);
     } catch (error) {
+      setMemberToRemove(undefined);
       finishWithError(error);
     }
   }
@@ -562,13 +542,12 @@ export function FamilyScreen({
   if (isLoading) {
     return (
       <SafeAreaView edges={appScreenSafeAreaEdges} style={styles.safeArea}>
-        <View style={styles.stateScreen}>
-          <NuniMascot size={150} />
-          <Text style={styles.stateTitle}>Reuniendo a la familia</Text>
-          <Text style={styles.stateText}>
-            Estamos cargando miembros, permisos e invitaciones.
-          </Text>
-        </View>
+        <KeyboardAvoidingView style={styles.flex}>
+          <ScrollView contentContainerStyle={styles.content}>
+            {topContent}
+            <ScreenSkeleton label="Cargando la familia" />
+          </ScrollView>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     );
   }
@@ -670,12 +649,14 @@ export function FamilyScreen({
         >
           {topContent}
 
-          <ScreenHero
-            eyebrow="Tu red de cuidados"
-            subtitle="Cada persona usa su cuenta y ve únicamente las familias a las que pertenece."
-            title="La familia, coordinada"
-            tone="family"
-          />
+          {!selectedFamily ? (
+            <ScreenHero
+              eyebrow="Tu red de cuidados"
+              subtitle="Crea una familia o únete con un código de invitación."
+              title="Familia"
+              tone="family"
+            />
+          ) : null}
 
           {operationMessage ? (
             <View
@@ -797,7 +778,7 @@ export function FamilyScreen({
                 <View style={styles.familySummaryCopy}>
                   <Text style={styles.summaryEyebrow}>FAMILIA ACTIVA</Text>
                   <View style={styles.familyNameRow}>
-                    <Text style={styles.familyName}>{selectedFamily.name}</Text>
+                    <Text accessibilityRole="header" style={styles.familyName}>{selectedFamily.name}</Text>
                     {canRenameFamily(selectedFamily.currentUserRole) ? (
                       <Pressable
                         accessibilityLabel="Editar nombre de la familia"
@@ -824,6 +805,237 @@ export function FamilyScreen({
                   <Text style={styles.memberCountLabel}>
                     {selectedFamily.members.length === 1 ? 'persona' : 'personas'}
                   </Text>
+                </View>
+              </View>
+
+              <View style={[styles.familyColumns, wide && styles.familyColumnsWide]}>
+                <View style={[styles.familyPrimaryColumn, wide && styles.familyPrimaryColumnWide]}>
+                  <View style={styles.section}>
+                    <View style={styles.sectionHeading}>
+                      <View style={[styles.sectionIcon, styles.butterIcon]}>
+                        <Users color={colors.text} size={16} />
+                      </View>
+                      <View style={styles.sectionHeadingCopy}>
+                        <Text accessibilityRole="header" style={styles.sectionTitle}>Personas con acceso</Text>
+                        <Text style={styles.sectionSubtitle}>
+                          El parentesco y los permisos se muestran por separado.
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={styles.memberList}>
+                      {selectedFamily.members.map((member) => (
+                        <View key={member.id} style={[styles.memberRow, !wide && styles.memberRowCompact]}>
+                          <AnimalAvatar
+                            accessibilityLabel={`Avatar de ${member.displayName ?? 'miembro de la familia'}`}
+                            size={48}
+                            photoUrl={member.avatarUrl}
+                            variant={resolveMemberAvatar(member.avatarKey, member.relationship)}
+                          />
+                          <View style={styles.memberCopy}>
+                            <Text style={styles.memberName}>
+                              {member.displayName ??
+                                (member.isCurrentUser ? 'Tú' : 'Miembro de la familia')}
+                              {member.isCurrentUser && member.displayName ? ' · Tú' : ''}
+                            </Text>
+                            <Text style={styles.memberRelationship}>
+                              {relationshipLabels[member.relationship]}
+                            </Text>
+                            <View style={styles.memberActions}>
+                              {canTransferFamilyOwnership(
+                                selectedFamily.currentUserRole,
+                                member,
+                              ) ? (
+                                <Pressable
+                                  accessibilityRole="link"
+                                  disabled={isWorking}
+                                  onPress={() => setMemberToPromote(member)}
+                                >
+                                  <Text style={styles.transferOwnershipLink}>
+                                    Transferir propiedad
+                                  </Text>
+                                </Pressable>
+                              ) : null}
+                              {canRemoveFamilyMember(
+                                selectedFamily.currentUserRole,
+                                member,
+                              ) ? (
+                                <Pressable
+                                  accessibilityRole="link"
+                                  disabled={isWorking}
+                                  onPress={() => setMemberToRemove(member)}
+                                >
+                                  <Text style={styles.removeMemberLink}>
+                                    Quitar de esta familia
+                                  </Text>
+                                </Pressable>
+                              ) : null}
+                            </View>
+                          </View>
+                          <View style={[styles.roleBadge, !wide && styles.roleBadgeCompact]}>
+                            <Text style={styles.roleBadgeText}>
+                              {roleLabels[member.role]}
+                            </Text>
+                          </View>
+                        </View>
+                      ))}
+                    </View>
+                    <ConfirmationModal
+                      confirmLabel="Quitar acceso"
+                      description="Perderá el acceso a los bebés y al historial de esta familia. Su cuenta y sus otras familias no se borrarán."
+                      icon={<Users color={colors.error} size={24} />}
+                      isPending={isWorking}
+                      onCancel={() => setMemberToRemove(undefined)}
+                      onConfirm={() => void handleRemoveMember()}
+                      title={`¿Quitar a ${memberToRemove?.displayName ?? 'esta persona'}?`}
+                      tone="danger"
+                      visible={Boolean(memberToRemove)}
+                    />
+                    <ConfirmationModal
+                      confirmLabel="Transferir propiedad"
+                      description={`${memberToPromote?.displayName ?? 'La persona elegida'} podrá administrar por completo la familia. Tú pasarás a ser administrador y conservarás el acceso.`}
+                      eyebrow="CAMBIO DE PROPIETARIO"
+                      icon={<Crown color={colors.primaryPressed} size={24} />}
+                      isPending={isWorking}
+                      onCancel={() => setMemberToPromote(undefined)}
+                      onConfirm={() => void handleTransferOwnership()}
+                      title="¿Transferir esta familia?"
+                      visible={Boolean(memberToPromote)}
+                    />
+                  </View>
+                </View>
+                <View style={[styles.familyToolsColumn, wide && styles.familyToolsColumnWide]}>
+                  {canManageFamily ? (
+                    <View style={[styles.section, styles.invitationSection]}>
+                      <View style={styles.sectionHeading}>
+                        <View style={[styles.sectionIcon, styles.coralIcon]}>
+                          <Plus color={colors.text} size={16} />
+                        </View>
+                        <View style={styles.sectionHeadingCopy}>
+                          <Text style={styles.sectionTitle}>Invitar a alguien</Text>
+                          <Text style={styles.sectionSubtitle}>
+                            El código caduca en 48 horas y funciona una sola vez.
+                          </Text>
+                        </View>
+                      </View>
+                      <SelectField
+                        eyebrow="PERMISOS"
+                        label="Qué podrá hacer"
+                        onChange={setInvitationRole}
+                        options={invitationRoleOptions}
+                        placeholder="Selecciona un permiso"
+                        title="Permiso de la invitación"
+                        value={invitationRole}
+                      />
+                      <Pressable
+                        accessibilityRole="button"
+                        disabled={isWorking}
+                        onPress={() => void handleCreateInvitation()}
+                        style={({ pressed }) => [
+                          styles.primaryButton,
+                          pressed && styles.primaryButtonPressed,
+                          isWorking && styles.buttonDisabled,
+                        ]}
+                      >
+                        <Text style={styles.primaryButtonText}>
+                          {isWorking ? 'Creando…' : 'Crear código seguro'}
+                        </Text>
+                      </Pressable>
+
+                      {createdInvitation ? (
+                        <View style={styles.codeCard}>
+                          <Text style={styles.codeEyebrow}>CÓDIGO DE UN SOLO USO</Text>
+                          <Text selectable style={styles.code}>
+                            {createdInvitation.code}
+                          </Text>
+                          <Text style={styles.codeExpiry}>
+                            Caduca el {formatExpiry(createdInvitation.expiresAt)}
+                          </Text>
+                          <Pressable
+                            accessibilityRole="button"
+                            onPress={() => void handleShareInvitation()}
+                            style={({ pressed }) => [
+                              styles.shareButton,
+                              pressed && styles.shareButtonPressed,
+                            ]}
+                          >
+                            <Text style={styles.shareButtonText}>Compartir código</Text>
+                          </Pressable>
+                        </View>
+                      ) : null}
+
+                      {selectedFamily.invitations.length > 0 ? (
+                        <View style={styles.pendingList}>
+                          <Text style={styles.pendingTitle}>
+                            Invitaciones pendientes
+                          </Text>
+                          {selectedFamily.invitations.map((invitation) => (
+                            <View key={invitation.id} style={styles.pendingRow}>
+                              <View style={styles.pendingCopy}>
+                                <Text style={styles.pendingRole}>
+                                  {roleLabels[invitation.role]}
+                                </Text>
+                                <Text style={styles.pendingExpiry}>
+                                  Caduca el {formatExpiry(invitation.expiresAt)}
+                                </Text>
+                              </View>
+                              <Pressable
+                                accessibilityRole="button"
+                                disabled={isWorking}
+                                onPress={() =>
+                                  void handleRevokeInvitation(invitation.id)
+                                }
+                                style={({ pressed }) => [
+                                  styles.revokeButton,
+                                  pressed && styles.revokeButtonPressed,
+                                ]}
+                              >
+                                <Text style={styles.revokeButtonText}>Revocar</Text>
+                              </Pressable>
+                            </View>
+                          ))}
+                        </View>
+                      ) : null}
+                    </View>
+                  ) : null}
+
+                  {canManageFamily ? (
+                    <View style={styles.section}>
+                      <View style={styles.sectionHeading}>
+                        <View style={[styles.sectionIcon, styles.aquaIcon]}>
+                          <Crown color={colors.text} size={16} />
+                        </View>
+                        <View style={styles.sectionHeadingCopy}>
+                          <Text style={styles.sectionTitle}>Copia de la familia</Text>
+                          <Text style={styles.sectionSubtitle}>
+                            Disponible para propietarios y administradores.
+                          </Text>
+                        </View>
+                      </View>
+                      <DataExportAction
+                        description="Bebés, miembros, cuidados, contactos, documentos y archivos activos."
+                        label="Exportar datos de esta familia"
+                        repository={dataExportRepository}
+                        scope={{ familyId: selectedFamily.id, type: 'family' }}
+                      />
+                    </View>
+                  ) : null}
+
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: showJoinForm }}
+                    onPress={() => setShowJoinForm((visible) => !visible)}
+                    style={({ pressed }) => [
+                      styles.joinAnotherButton,
+                      pressed && styles.secondaryButtonPressed,
+                    ]}
+                  >
+                    <Text style={styles.joinAnotherButtonText}>
+                      {showJoinForm
+                        ? 'Ocultar formulario'
+                        : 'Unirme con un código'}
+                    </Text>
+                  </Pressable>
+                  {showJoinForm ? joinForm : null}
                 </View>
               </View>
 
@@ -956,253 +1168,6 @@ export function FamilyScreen({
                   </View>
                 </View>
               ) : null}
-
-              <View style={styles.section}>
-                <View style={styles.sectionHeading}>
-                  <View style={[styles.sectionIcon, styles.butterIcon]}>
-                    <Users color={colors.text} size={16} />
-                  </View>
-                  <View style={styles.sectionHeadingCopy}>
-                    <Text style={styles.sectionTitle}>Personas con acceso</Text>
-                    <Text style={styles.sectionSubtitle}>
-                      El parentesco y los permisos se muestran por separado.
-                    </Text>
-                  </View>
-                </View>
-                <View style={styles.memberList}>
-                  {selectedFamily.members.map((member) => (
-                    <View key={member.id} style={styles.memberRow}>
-                      <AnimalAvatar
-                        accessibilityLabel={`Avatar de ${member.displayName ?? 'miembro de la familia'}`}
-                        size={48}
-                        photoUrl={member.avatarUrl}
-                        variant={resolveMemberAvatar(member.avatarKey, member.relationship)}
-                      />
-                      <View style={styles.memberCopy}>
-                        <Text style={styles.memberName}>
-                          {member.displayName ??
-                            (member.isCurrentUser ? 'Tú' : 'Miembro de la familia')}
-                          {member.isCurrentUser && member.displayName ? ' · Tú' : ''}
-                        </Text>
-                        <Text style={styles.memberRelationship}>
-                          {relationshipLabels[member.relationship]}
-                        </Text>
-                        <View style={styles.memberActions}>
-                          {canTransferFamilyOwnership(
-                            selectedFamily.currentUserRole,
-                            member,
-                          ) ? (
-                            <Pressable
-                              accessibilityRole="link"
-                              disabled={isWorking}
-                              onPress={() => setMemberToPromote(member)}
-                            >
-                              <Text style={styles.transferOwnershipLink}>
-                                Transferir propiedad
-                              </Text>
-                            </Pressable>
-                          ) : null}
-                          {canRemoveFamilyMember(
-                            selectedFamily.currentUserRole,
-                            member,
-                          ) ? (
-                            <Pressable
-                              accessibilityRole="link"
-                              disabled={isWorking}
-                              onPress={() => setMemberToRemove(member)}
-                            >
-                              <Text style={styles.removeMemberLink}>
-                                Quitar de esta familia
-                              </Text>
-                            </Pressable>
-                          ) : null}
-                        </View>
-                      </View>
-                      <View style={styles.roleBadge}>
-                        <Text numberOfLines={1} style={styles.roleBadgeText}>
-                          {roleLabels[member.role]}
-                        </Text>
-                      </View>
-                    </View>
-                  ))}
-                </View>
-                {memberToRemove ? (
-                  <View style={styles.memberConfirmation}>
-                    <Text style={styles.memberConfirmationTitle}>
-                      ¿Quitar a {memberToRemove.displayName ?? 'esta persona'}?
-                    </Text>
-                    <Text style={styles.memberConfirmationText}>
-                      Perderá el acceso a los bebés, registros e historial de
-                      esta familia. Su cuenta y sus otras familias no se borrarán.
-                    </Text>
-                    <View style={styles.memberConfirmationActions}>
-                      <Pressable
-                        accessibilityRole="button"
-                        disabled={isWorking}
-                        onPress={() => setMemberToRemove(undefined)}
-                        style={styles.memberConfirmationCancel}
-                      >
-                        <Text style={styles.memberConfirmationCancelText}>
-                          Cancelar
-                        </Text>
-                      </Pressable>
-                      <Pressable
-                        accessibilityRole="button"
-                        disabled={isWorking}
-                        onPress={() => void handleRemoveMember()}
-                        style={styles.memberConfirmationAccept}
-                      >
-                        <Text style={styles.memberConfirmationAcceptText}>
-                          {isWorking ? 'Quitando…' : 'Quitar acceso'}
-                        </Text>
-                      </Pressable>
-                    </View>
-                  </View>
-                ) : null}
-                <ConfirmationModal
-                  confirmLabel="Transferir propiedad"
-                  description={`${memberToPromote?.displayName ?? 'La persona elegida'} podrá administrar por completo la familia. Tú pasarás a ser administrador y conservarás el acceso.`}
-                  eyebrow="CAMBIO DE PROPIETARIO"
-                  icon={<Crown color={colors.primaryPressed} size={24} />}
-                  isPending={isWorking}
-                  onCancel={() => setMemberToPromote(undefined)}
-                  onConfirm={() => void handleTransferOwnership()}
-                  title="¿Transferir esta familia?"
-                  visible={Boolean(memberToPromote)}
-                />
-              </View>
-
-              {canManageFamily ? (
-                <View style={[styles.section, styles.invitationSection]}>
-                  <View style={styles.sectionHeading}>
-                    <View style={[styles.sectionIcon, styles.coralIcon]}>
-                      <Plus color={colors.text} size={16} />
-                    </View>
-                    <View style={styles.sectionHeadingCopy}>
-                      <Text style={styles.sectionTitle}>Invitar a alguien</Text>
-                      <Text style={styles.sectionSubtitle}>
-                        El código caduca en 48 horas y funciona una sola vez.
-                      </Text>
-                    </View>
-                  </View>
-                  <SelectField
-                    eyebrow="PERMISOS"
-                    label="Qué podrá hacer"
-                    onChange={setInvitationRole}
-                    options={invitationRoleOptions}
-                    placeholder="Selecciona un permiso"
-                    title="Permiso de la invitación"
-                    value={invitationRole}
-                  />
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={isWorking}
-                    onPress={() => void handleCreateInvitation()}
-                    style={({ pressed }) => [
-                      styles.primaryButton,
-                      pressed && styles.primaryButtonPressed,
-                      isWorking && styles.buttonDisabled,
-                    ]}
-                  >
-                    <Text style={styles.primaryButtonText}>
-                      {isWorking ? 'Creando…' : 'Crear código seguro'}
-                    </Text>
-                  </Pressable>
-
-                  {createdInvitation ? (
-                    <View style={styles.codeCard}>
-                      <Text style={styles.codeEyebrow}>CÓDIGO DE UN SOLO USO</Text>
-                      <Text selectable style={styles.code}>
-                        {createdInvitation.code}
-                      </Text>
-                      <Text style={styles.codeExpiry}>
-                        Caduca el {formatExpiry(createdInvitation.expiresAt)}
-                      </Text>
-                      <Pressable
-                        accessibilityRole="button"
-                        onPress={() => void handleShareInvitation()}
-                        style={({ pressed }) => [
-                          styles.shareButton,
-                          pressed && styles.shareButtonPressed,
-                        ]}
-                      >
-                        <Text style={styles.shareButtonText}>Compartir código</Text>
-                      </Pressable>
-                    </View>
-                  ) : null}
-
-                  {selectedFamily.invitations.length > 0 ? (
-                    <View style={styles.pendingList}>
-                      <Text style={styles.pendingTitle}>
-                        Invitaciones pendientes
-                      </Text>
-                      {selectedFamily.invitations.map((invitation) => (
-                        <View key={invitation.id} style={styles.pendingRow}>
-                          <View style={styles.pendingCopy}>
-                            <Text style={styles.pendingRole}>
-                              {roleLabels[invitation.role]}
-                            </Text>
-                            <Text style={styles.pendingExpiry}>
-                              Caduca el {formatExpiry(invitation.expiresAt)}
-                            </Text>
-                          </View>
-                          <Pressable
-                            accessibilityRole="button"
-                            disabled={isWorking}
-                            onPress={() =>
-                              void handleRevokeInvitation(invitation.id)
-                            }
-                            style={({ pressed }) => [
-                              styles.revokeButton,
-                              pressed && styles.revokeButtonPressed,
-                            ]}
-                          >
-                            <Text style={styles.revokeButtonText}>Revocar</Text>
-                          </Pressable>
-                        </View>
-                      ))}
-                    </View>
-                  ) : null}
-                </View>
-              ) : null}
-
-              {canManageFamily ? (
-                <View style={styles.section}>
-                  <View style={styles.sectionHeading}>
-                    <View style={[styles.sectionIcon, styles.aquaIcon]}>
-                      <Crown color={colors.text} size={16} />
-                    </View>
-                    <View style={styles.sectionHeadingCopy}>
-                      <Text style={styles.sectionTitle}>Copia de la familia</Text>
-                      <Text style={styles.sectionSubtitle}>
-                        Disponible para propietarios y administradores.
-                      </Text>
-                    </View>
-                  </View>
-                  <DataExportAction
-                    description="Bebés, miembros, cuidados, contactos, documentos y archivos activos."
-                    label="Exportar datos de esta familia"
-                    repository={dataExportRepository}
-                    scope={{ familyId: selectedFamily.id, type: 'family' }}
-                  />
-                </View>
-              ) : null}
-
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setShowJoinForm((visible) => !visible)}
-                style={({ pressed }) => [
-                  styles.joinAnotherButton,
-                  pressed && styles.secondaryButtonPressed,
-                ]}
-              >
-                <Text style={styles.joinAnotherButtonText}>
-                  {showJoinForm
-                    ? 'Ocultar formulario'
-                    : 'Tengo un código de otra familia'}
-                </Text>
-              </Pressable>
-              {showJoinForm ? joinForm : null}
               {selectedBabyGroup && onFollowBaby && onRestoreBaby ? (
                 <FamilyBabyManagement
                   family={selectedBabyGroup}
@@ -1302,7 +1267,6 @@ const styles = createThemedStyleSheet((colors) => ({
     borderColor: colors.error,
     borderWidth: 1,
   },
-  noticeMark: { color: colors.text, fontSize: 18, fontWeight: '900' },
   noticeText: { color: colors.text, flex: 1, fontSize: 13, lineHeight: 18 },
   familySelector: { gap: spacing.sm },
   familyChip: {
@@ -1396,16 +1360,8 @@ const styles = createThemedStyleSheet((colors) => ({
     gap: spacing.md,
     padding: spacing.md,
   },
-  memberAvatar: {
-    alignItems: 'center',
-    backgroundColor: colors.butterSoft,
-    borderRadius: radius.pill,
-    height: 44,
-    justifyContent: 'center',
-    width: 44,
-  },
-  memberAvatarText: { color: colors.text, fontSize: 17, fontWeight: '900' },
-  memberCopy: { flex: 1 },
+  memberRowCompact: { flexWrap: 'wrap' },
+  memberCopy: { flex: 1, minWidth: 0 },
   memberName: { color: colors.text, fontSize: 14, fontWeight: '800' },
   memberRelationship: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
   memberActions: { gap: spacing.xs, marginTop: spacing.xs },
@@ -1423,55 +1379,24 @@ const styles = createThemedStyleSheet((colors) => ({
     backgroundColor: colors.lavenderSoft,
     borderRadius: radius.pill,
     flexShrink: 0,
-    maxWidth: 112,
+    maxWidth: 150,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
+  roleBadgeCompact: { marginStart: 'auto', maxWidth: '100%' },
   roleBadgeText: {
     color: colors.lavender,
     fontSize: 10,
     fontWeight: '900',
     textAlign: 'center',
   },
-  memberConfirmation: {
-    backgroundColor: colors.peach,
-    borderRadius: radius.md,
-    gap: spacing.sm,
-    padding: spacing.lg,
-  },
-  memberConfirmationTitle: {
-    color: colors.text,
-    fontSize: 15,
-    fontWeight: '900',
-  },
-  memberConfirmationText: {
-    color: colors.textMuted,
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  memberConfirmationActions: { flexDirection: 'row', gap: spacing.sm },
-  memberConfirmationCancel: {
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    flex: 1,
-    justifyContent: 'center',
-    minHeight: 44,
-  },
-  memberConfirmationCancelText: {
-    color: colors.textMuted,
-    fontWeight: '800',
-  },
-  memberConfirmationAccept: {
-    alignItems: 'center',
-    backgroundColor: colors.coral,
-    borderRadius: radius.md,
-    flex: 1,
-    justifyContent: 'center',
-    minHeight: 44,
-  },
-  memberConfirmationAcceptText: { color: colors.onAccent, fontWeight: '900' },
-  invitationSection: { backgroundColor: colors.butterSoft },
+  familyColumns: { gap: spacing.md },
+  familyColumnsWide: { alignItems: 'flex-start', flexDirection: 'row' },
+  familyPrimaryColumn: { gap: spacing.md },
+  familyPrimaryColumnWide: { flex: 1.3, minWidth: 0 },
+  familyToolsColumn: { gap: spacing.md },
+  familyToolsColumnWide: { flex: 1, minWidth: 0 },
+  invitationSection: { backgroundColor: colors.surface },
   codeCard: {
     alignItems: 'center',
     backgroundColor: colors.surface,

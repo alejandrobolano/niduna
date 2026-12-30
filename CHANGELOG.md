@@ -7,6 +7,27 @@ versión correspondiente.
 
 ## Unreleased
 
+- En Ajustes, las cinco monedas se muestran en una sola fila y la selección se distingue mejor en ambos temas.
+
+- Ajustes actualiza los colores al cambiar de tema. En Ajustes y en el panel de cuenta puedes tocar el correo o pasar el cursor sobre él para verlo completo.
+
+- Mejoramos la carga de Historias y del resumen de Registro, los controles de cierre y la lectura de la introducción en pantallas pequeñas.
+
+- Desde el panel de cuenta puedes consultar GitHub Discussions, publicar comentarios a través del bot de Niduna sin compartir tu perfil ni tu correo, o escribir en privado a soporte.
+
+- Mantiene la cabecera visible al cargar Relevo, Bebé y Familia, mejora el correo en el panel de cuenta y separa la actividad al cambiar de familia.
+
+- Reorganiza Bebé, Familia y Ajustes, adapta el panel de cuenta y las confirmaciones a pantallas pequeñas y muestra la estructura de las listas mientras cargan.
+- Añade un aviso de Google Calendar cinco minutos antes del inicio de la franja estimada de la próxima toma.
+
+- Da prioridad al historial de Registro y deja sus filtros, el resumen y las exportaciones a mano. En Bebé, separa la vista del perfil de su edición y hace visibles los accesos a Documentos, Contactos, Gastos y Medicamentos.
+
+- Muestra Historias antes de Registrar ahora en móvil, mantiene el acceso flotante cuando los botones de registro quedan fuera de vista y alinea el avatar con el borde de la cabecera.
+- Mantiene juntos el estado en directo y el botón de actualizar.
+- Añade enlaces directos a Relevo, Registro, Bebé, Familia y sus apartados, manteniendo los enlaces anteriores.
+
+- Reorganiza Relevo en claro y oscuro para consultar de un vistazo la alimentación, el pañal, el sueño y las medidas, con la próxima toma estimada y los accesos de registro a mano.
+
 - Permite consultar, sincronizar y desconectar Google Calendar y cambiar la conservación del evento desde la app nativa, igual que en web.
 - Permite vincular Google Calendar desde la app nativa y muestra en el evento el intervalo promedio entre tomas que usa Relevo.
 

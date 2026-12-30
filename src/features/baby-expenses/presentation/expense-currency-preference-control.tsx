@@ -1,19 +1,13 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
-import type { ExpenseCurrency } from '@/features/baby-expenses/domain/expense-currency';
+import { expenseCurrencies, type ExpenseCurrency } from '@/features/baby-expenses/domain/expense-currency';
 import { useExpenseCurrencyPreference } from '@/features/baby-expenses/presentation/expense-currency-preference-provider';
 import { createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
 
-const options: { label: string; value: ExpenseCurrency }[] = [
-  { label: 'EUR', value: 'EUR' },
-  { label: 'USD', value: 'USD' },
-  { label: 'GBP', value: 'GBP' },
-  { label: 'CAD', value: 'CAD' },
-  { label: 'MXN', value: 'MXN' },
-];
-
 export function ExpenseCurrencyPreferenceControl() {
+  const { fontScale } = useWindowDimensions();
+  const minWidth = Math.max(44, Math.ceil(36 * fontScale));
   const { currency, isSaving, setCurrency } = useExpenseCurrencyPreference();
   const [error, setError] = useState<string>();
 
@@ -34,29 +28,36 @@ export function ExpenseCurrencyPreferenceControl() {
           Elige cómo quieres ver los importes en este perfil. Solo cambia el código y el símbolo mostrados; no convierte las cantidades.
         </Text>
       </View>
-      <View accessibilityRole="radiogroup" style={styles.options}>
-        {options.map((option) => {
-          const selected = option.value === currency;
+      <ScrollView
+        horizontal
+        accessibilityRole="radiogroup"
+        accessibilityLabel="Moneda de los gastos"
+        contentContainerStyle={styles.options}
+        showsHorizontalScrollIndicator={false}
+      >
+        {expenseCurrencies.map((code) => {
+          const selected = code === currency;
           return (
             <Pressable
               accessibilityRole="radio"
               accessibilityState={{ checked: selected, disabled: isSaving }}
               disabled={isSaving}
-              key={option.value}
-              onPress={() => void selectCurrency(option.value)}
+              key={code}
+              onPress={() => void selectCurrency(code)}
               style={({ pressed }) => [
                 styles.option,
+                { minWidth },
                 selected && styles.optionSelected,
                 pressed && styles.pressed,
               ]}
             >
               <Text style={[styles.optionText, selected && styles.optionTextSelected]}>
-                {option.label}
+                {code}
               </Text>
             </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
       {error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}
     </View>
   );
@@ -72,21 +73,20 @@ const styles = createThemedStyleSheet((colors) => ({
     backgroundColor: colors.surfaceMuted,
     borderRadius: radius.lg,
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexGrow: 1,
     gap: spacing.xs,
     padding: spacing.xs,
   },
   option: {
     alignItems: 'center',
     borderRadius: radius.pill,
-    flexGrow: 1,
+    flex: 1,
     justifyContent: 'center',
-    minHeight: 42,
-    minWidth: 76,
-    paddingHorizontal: spacing.md,
+    minHeight: 48,
+    paddingHorizontal: 2,
   },
   optionSelected: { backgroundColor: colors.aqua },
   optionText: { color: colors.textMuted, fontSize: 12, fontWeight: '800' },
-  optionTextSelected: { color: colors.text },
+  optionTextSelected: { color: colors.onAccent },
   pressed: { opacity: 0.75 },
 }));

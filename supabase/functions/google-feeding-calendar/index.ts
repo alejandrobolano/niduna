@@ -1,6 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.110.8';
 
-import { getDesiredFeedingCalendarEvent, shouldRemoveFeedingCalendarEvent } from '../_shared/feeding-calendar-event.ts';
+import { getDesiredFeedingCalendarEvent, matchesFeedingCalendarEvent, shouldRemoveFeedingCalendarEvent } from '../_shared/feeding-calendar-event.ts';
 import { feedingCalendarCallbackPath, feedingCalendarOrigins, getFeedingCalendarCredentials, getFeedingCalendarEnvironment, nativeFeedingCalendarCallbackPath, resolveFeedingCalendarRequestEnvironment } from '../_shared/feeding-calendar-environment.ts';
 import type { FeedingCalendarEnvironment } from '../_shared/feeding-calendar-environment.ts';
 
@@ -152,8 +152,7 @@ Deno.serve(async (request) => {
         requireTime();
         const row = rows.find((item) => item.baby_id === baby) ?? (await readEvents('reserve', baby))[0];
         if (!row) throw new SyncError(500);
-        if (row.payload && row.payload.summary === event.summary && row.payload.description === event.description &&
-            row.payload.start.dateTime === event.start.dateTime && row.payload.end.dateTime === event.end.dateTime) continue;
+        if (row.payload && matchesFeedingCalendarEvent(row.payload, event)) continue;
         const id = row.event_id.replaceAll('-', '');
         let res = row.payload ? await google(access, eventsPath + '/' + id, 'PATCH', event)
           : await google(access, eventsPath, 'POST', { ...event, id });

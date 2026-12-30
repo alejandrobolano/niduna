@@ -23,6 +23,7 @@ export interface FamilyBabyGroup {
   currentUserAvatarKey?: MemberAvatarVariant;
   currentUserAvatarUrl?: string;
   currentUserRelationship?: FamilyRelationship;
+  currentUserDisplayName?: string;
   id: string;
   name: string;
   role: FamilyRole;

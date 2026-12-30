@@ -48,13 +48,17 @@ jobs:
           EXPO_PUBLIC_NIDUNA_FEEDING_CALENDAR: ${{ ((github.event_name == 'pull_request' && vars.NIDUNA_FEEDING_CALENDAR_DEV == 'true') || (github.event_name == 'push' && vars.NIDUNA_FEEDING_CALENDAR_PROD == 'true')) && 'true' || 'false' }}
           EXPO_PUBLIC_WEB_ENV: ${{ github.event_name == 'pull_request' && 'development' || 'production' }}
       - if: github.event_name == 'pull_request'
-        run: pnpm exec wrangler deploy --env development
+        run: pnpm exec wrangler deploy --env development --var "SUPABASE_URL:$AUTH_URL" --var "SUPABASE_PUBLISHABLE_KEY:$AUTH_KEY"
         env:
+          AUTH_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          AUTH_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - if: github.event_name == 'push'
-        run: pnpm exec wrangler deploy --env production
+        run: pnpm exec wrangler deploy --env production --var "SUPABASE_URL:$AUTH_URL" --var "SUPABASE_PUBLISHABLE_KEY:$AUTH_KEY"
         env:
+          AUTH_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          AUTH_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - name: Publish product announcements

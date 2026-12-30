@@ -1,5 +1,6 @@
 import {
   Archive,
+  BarChart3,
   CheckSquare2,
   Pencil,
   RefreshCw,
@@ -44,14 +45,13 @@ import {
   type CareReportSelection,
 } from '@/features/care/presentation/care-report-modal';
 import { CareRetireConfirmationModal } from '@/features/care/presentation/care-retire-confirmation-modal';
-import { CareRecordViewTabs } from '@/features/care-summary/presentation/care-record-view-tabs';
 import type { TextSuggestionRepository } from '@/features/text-suggestions/application/text-suggestion-repository';
 import { DataPagination } from '@/shared/presentation/data-pagination';
-import { ScreenHero } from '@/shared/presentation/screen-hero';
 import {
   appScreenContentBottomPadding,
   appScreenSafeAreaEdges,
 } from '@/shared/presentation/app-screen-layout';
+import { ListSkeleton } from '@/shared/presentation/loading-skeleton';
 import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
 
 interface CareHistoryScreenProps {
@@ -126,8 +126,8 @@ export function CareHistoryScreen({
   userId,
 }: CareHistoryScreenProps) {
   const { unit: feedingVolumeUnit } = useFeedingVolumePreference();
-  const { width } = useWindowDimensions();
-  const isCompact = width < 720;
+  const { width, fontScale } = useWindowDimensions();
+  const isCompact = width < 860 || fontScale >= 1.4;
   const [filter, setFilter] = useState<CareEventFilter>('all');
   const [selectedDate, setSelectedDate] = useState<string>();
   const [page, setPage] = useState(1);
@@ -411,7 +411,7 @@ export function CareHistoryScreen({
           {careEventLabels[event.type]}
         </Text>
         <View style={[styles.cell, styles.detailCell]}>
-          <Text numberOfLines={3} style={styles.detailText}>
+          <Text style={styles.detailText}>
             {describeCareEvent(event, feedingVolumeUnit)}
           </Text>
           {retentionLabel ? (
@@ -433,17 +433,19 @@ export function CareHistoryScreen({
       <ScrollView contentContainerStyle={styles.page}>
         <View style={styles.content}>
           {topContent}
-          <CareRecordViewTabs
-            onChange={(view) => {
-              if (view === 'summary') onOpenSummary();
-            }}
-            value="history"
-          />
-          <ScreenHero
-            eyebrow="Registro completo"
-            subtitle="Consulta todos los cuidados con paginación real, filtros y exportación."
-            title={`Historial de ${babyName ?? 'la familia'}`}
-          />
+          <View style={[styles.historyHeader, isCompact && styles.historyHeaderCompact]}>
+            <Text accessibilityRole="header" style={styles.historyTitle}>
+              Historial de {babyName ?? 'la familia'}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={onOpenSummary}
+              style={({ pressed }) => [styles.summaryButton, pressed && styles.buttonPressed]}
+            >
+              <BarChart3 color={colors.primaryPressed} size={18} />
+              <Text style={styles.summaryLabel}>Ver resumen</Text>
+            </Pressable>
+          </View>
 
           {!babyId ? (
             <View style={styles.empty}>
@@ -471,7 +473,7 @@ export function CareHistoryScreen({
               <View style={styles.tableCard}>
                 <View style={[styles.tableHeading, isCompact && styles.tableHeadingCompact]}>
                   <View>
-                    <Text style={styles.tableTitle}>{showRetired ? 'Registros retirados' : 'Registros'}</Text>
+                    <Text accessibilityRole="header" style={styles.tableTitle}>{showRetired ? 'Registros retirados' : 'Registros'}</Text>
                     <Text style={styles.tableSubtitle}>
                       {isLoading
                         ? 'Actualizando…'
@@ -482,11 +484,11 @@ export function CareHistoryScreen({
                   </View>
                   <View style={styles.headingActions}>
                     {canManage ? (
-                      <Pressable onPress={() => resetPage(() => { setFilter('all'); setSelectedDate(undefined); setShowRetired((value) => !value); })} style={styles.secondaryButton}>
-                        <Text style={styles.secondaryButtonText}>{showRetired ? 'Volver al relevo' : 'Ver retirados'}</Text>
+                      <Pressable accessibilityRole="button" onPress={() => resetPage(() => { setFilter('all'); setSelectedDate(undefined); setShowRetired((value) => !value); })} style={styles.secondaryButton}>
+                        <Text style={styles.secondaryButtonText}>{showRetired ? 'Volver a registros' : 'Ver retirados'}</Text>
                       </Pressable>
                     ) : null}
-                    <Pressable accessibilityLabel="Actualizar registros" onPress={() => { setIsLoading(true); setError(undefined); setLoadVersion((value) => value + 1); }} style={styles.refresh}>
+                    <Pressable accessibilityRole="button" accessibilityLabel="Actualizar registros" onPress={() => { setIsLoading(true); setError(undefined); setLoadVersion((value) => value + 1); }} style={styles.refresh}>
                       <RefreshCw color={colors.primaryPressed} size={17} />
                     </Pressable>
                   </View>
@@ -520,25 +522,19 @@ export function CareHistoryScreen({
                     {visibleEvents.map((event) => renderEvent(event, true))}
                   </View>
                 ) : (
-                  <ScrollView
-                    contentContainerStyle={styles.tableScrollContent}
-                    horizontal
-                    showsHorizontalScrollIndicator
-                    style={styles.tableScroll}
-                  >
-                    <View style={styles.table}>
-                      <View style={[styles.row, styles.headerRow]}>
-                        {canManage && !showRetired ? <View style={styles.selectCell} /> : null}
-                        <Text style={[styles.cell, styles.dateCell, styles.headerText]}>Fecha</Text>
-                        <Text style={[styles.cell, styles.typeCell, styles.headerText]}>Tipo</Text>
-                        <Text style={[styles.cell, styles.detailCell, styles.headerText]}>Detalle</Text>
-                        <Text style={[styles.cell, styles.authorCell, styles.headerText]}>Registrado por</Text>
-                        <Text style={[styles.cell, styles.actionCell, styles.headerText]}>Acciones</Text>
-                      </View>
-                      {visibleEvents.map((event) => renderEvent(event, false))}
+                  <View style={styles.table}>
+                    <View style={[styles.row, styles.headerRow]}>
+                      {canManage && !showRetired ? <View style={styles.selectCell} /> : null}
+                      <Text style={[styles.cell, styles.dateCell, styles.headerText]}>Fecha</Text>
+                      <Text style={[styles.cell, styles.typeCell, styles.headerText]}>Tipo</Text>
+                      <Text style={[styles.cell, styles.detailCell, styles.headerText]}>Detalle</Text>
+                      <Text style={[styles.cell, styles.authorCell, styles.headerText]}>Registrado por</Text>
+                      <Text style={[styles.cell, styles.actionCell, styles.headerText]}>Acciones</Text>
                     </View>
-                  </ScrollView>
+                    {visibleEvents.map((event) => renderEvent(event, false))}
+                  </View>
                 )}
+                {isLoading && !visibleEvents.length ? <ListSkeleton label="Cargando registros" /> : null}
                 {!isLoading && visibleEvents.length === 0 ? (
                   <Text style={styles.noRows}>
                     {showRetired ? 'No hay registros retirados.' : 'No hay registros con estos filtros.'}
@@ -594,8 +590,23 @@ const styles = createThemedStyleSheet((colors) => ({
     padding: spacing.lg,
     paddingBottom: appScreenContentBottomPadding,
   },
-  content: { gap: spacing.xl, maxWidth: 920, width: '100%' },
-  tableCard: { backgroundColor: colors.surface, borderRadius: radius.lg, gap: spacing.lg, padding: spacing.lg },
+  content: { gap: spacing.lg, maxWidth: 920, width: '100%' },
+  historyHeader: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, justifyContent: 'space-between' },
+  historyHeaderCompact: { alignItems: 'stretch', flexDirection: 'column' },
+  historyTitle: { color: colors.text, flexShrink: 1, fontSize: 26, fontWeight: '900' },
+  summaryButton: {
+    alignItems: 'center',
+    backgroundColor: colors.aquaSoft,
+    borderRadius: radius.md,
+    flexDirection: 'row',
+    gap: spacing.sm,
+    justifyContent: 'center',
+    minHeight: 48,
+    paddingHorizontal: spacing.lg,
+  },
+  summaryLabel: { color: colors.primaryPressed, fontSize: 14, fontWeight: '900' },
+  buttonPressed: { opacity: 0.72 },
+  tableCard: { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg, borderWidth: 1, gap: spacing.lg, padding: spacing.lg },
   tableHeading: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
   tableHeadingCompact: { alignItems: 'flex-start', flexWrap: 'wrap', gap: spacing.md },
   headingActions: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm },
@@ -610,17 +621,13 @@ const styles = createThemedStyleSheet((colors) => ({
   selectionCount: { color: colors.textMuted, fontSize: 12 },
   bulkButton: { alignItems: 'center', backgroundColor: colors.error, borderRadius: radius.pill, flexDirection: 'row', gap: spacing.xs, marginLeft: 'auto', paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   bulkButtonText: { color: colors.onAccent, fontSize: 11, fontWeight: '900' },
-  tableScroll: { width: '100%' },
-  tableScrollContent: { flexGrow: 1 },
-  table: { flex: 1, minWidth: 920, width: '100%' },
-  mobileList: { gap: spacing.md },
+  table: { width: '100%' },
+  mobileList: { gap: spacing.xs },
   mobileRecord: {
-    backgroundColor: colors.background,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    gap: spacing.md,
-    padding: spacing.lg,
+    borderBottomColor: colors.border,
+    borderBottomWidth: 1,
+    gap: spacing.sm,
+    paddingVertical: spacing.md,
   },
   mobileRecordHeader: {
     alignItems: 'center',
@@ -641,10 +648,7 @@ const styles = createThemedStyleSheet((colors) => ({
   },
   mobileRecordFooter: {
     alignItems: 'flex-start',
-    borderTopColor: colors.border,
-    borderTopWidth: 1,
-    gap: spacing.sm,
-    paddingTop: spacing.md,
+    gap: spacing.xs,
   },
   mobileAuthor: { color: colors.textMuted, fontSize: 12, lineHeight: 18 },
   mobileActions: { width: '100%' },
@@ -653,16 +657,16 @@ const styles = createThemedStyleSheet((colors) => ({
   cell: { color: colors.text, fontSize: 14, lineHeight: 20, paddingHorizontal: spacing.sm },
   headerText: { color: colors.textMuted, fontSize: 10, fontWeight: '900', letterSpacing: 0.5, textTransform: 'uppercase' },
   selectCell: { alignItems: 'center', justifyContent: 'center', width: 42 },
-  dateCell: { width: 145 },
+  dateCell: { flexBasis: 132, flexShrink: 1 },
   sleepDateCell: { fontVariant: ['tabular-nums'], lineHeight: 19 },
-  typeCell: { width: 120 },
+  typeCell: { flexBasis: 108, flexShrink: 1 },
   typeText: { fontWeight: '900' },
-  detailCell: { flex: 1, minWidth: 250 },
+  detailCell: { flex: 1, minWidth: 96 },
   detailText: { color: colors.text, fontSize: 14, lineHeight: 20 },
   retentionText: { color: colors.primaryPressed, fontSize: 11, fontWeight: '800', lineHeight: 16, marginTop: 3 },
   retentionExpired: { color: colors.error, fontSize: 11, fontWeight: '800', lineHeight: 16, marginTop: 3 },
-  authorCell: { width: 135 },
-  actionCell: { width: 180 },
+  authorCell: { flexBasis: 122, flexShrink: 1 },
+  actionCell: { flexBasis: 156, flexShrink: 1 },
   rowActions: { alignItems: 'flex-start', gap: 4 },
   mobileRowActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   actionLink: { alignItems: 'center', flexDirection: 'row', gap: spacing.xs, minHeight: 44, paddingHorizontal: spacing.sm, paddingVertical: spacing.sm },

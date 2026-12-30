@@ -9,6 +9,11 @@ const manifest = JSON.parse(
 const release = JSON.parse(
   await readFile(resolve('dist/app-version.json'), 'utf8'),
 );
+const sectionRoutes = [
+  'relevo', 'registro', 'registro/resumen', 'bebe', 'bebe/documentos',
+  'bebe/contactos', 'bebe/gastos', 'bebe/medicamentos', 'familia', 'familia/actividad',
+  'records/summary', 'settings',
+];
 
 if (!html.includes('/_expo/static/js/')) {
   throw new Error('Web export does not reference a JavaScript bundle');
@@ -17,6 +22,13 @@ if (!html.includes('/_expo/static/js/')) {
 if (!html.includes('/_expo/static/css/')) {
   throw new Error('Web export does not reference a CSS bundle');
 }
+
+await Promise.all(sectionRoutes.map(async (route) => {
+  const page = await readFile(resolve('dist', `${route}.html`), 'utf8');
+  if (!page.includes('/_expo/static/js/')) {
+    throw new Error(`Web export does not include an app bundle for /${route}`);
+  }
+}));
 
 if (typeof release.releaseId !== 'string' || !release.releaseId) {
   throw new Error('Web export does not include a valid release identifier');

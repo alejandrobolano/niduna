@@ -10,7 +10,7 @@ import {
     getCalendarDays,
     isoToDate,
 } from '@/shared/presentation/date';
-import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
+import { colors, createThemedStyleSheet, modalCloseTarget, radius, spacing } from '@/shared/presentation/theme';
 
 const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'] as const;
 
@@ -279,14 +279,7 @@ const styles = createThemedStyleSheet((colors) => ({
     letterSpacing: 1.7,
   },
   sheetTitle: { color: colors.text, fontSize: 20, fontWeight: '900', marginTop: spacing.xs },
-  closeButton: {
-    alignItems: 'center',
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.pill,
-    height: 40,
-    justifyContent: 'center',
-    width: 40,
-  },
+  closeButton: { ...modalCloseTarget, backgroundColor: colors.surfaceMuted },
   controlPressed: { opacity: 0.66, transform: [{ scale: 0.96 }] },
   monthControls: {
     alignItems: 'center',

@@ -11,7 +11,7 @@ import type {
   FamilyBabySummary,
 } from '@/features/family/domain/family-baby-context';
 import { NuniMascot } from '@/shared/presentation/nuni-mascot';
-import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
+import { colors, createThemedStyleSheet, modalCloseTarget, radius, spacing } from '@/shared/presentation/theme';
 
 interface FamilyBabySwitcherProps {
   activeBaby?: FamilyBabySummary;
@@ -258,7 +258,7 @@ const styles = createThemedStyleSheet((colors) => ({
     width: 34,
   },
   contextAvatarText: { color: colors.coral, fontSize: 13, fontWeight: '900' },
-  contextButtonCompact: { flex: 1, maxWidth: 260, minWidth: 0 },
+  contextButtonCompact: { maxWidth: '100%', minWidth: 0, width: '100%' },
   contextCopy: { flex: 1 },
   contextName: { color: colors.text, fontSize: 13, fontWeight: '900' },
   contextFamily: { color: colors.textMuted, fontSize: 10, marginTop: 1 },
@@ -300,14 +300,7 @@ const styles = createThemedStyleSheet((colors) => ({
     marginTop: spacing.xs,
   },
   panelText: { color: colors.textMuted, fontSize: 13, lineHeight: 19 },
-  closeButton: {
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radius.pill,
-    height: 40,
-    justifyContent: 'center',
-    width: 40,
-  },
+  closeButton: { ...modalCloseTarget, backgroundColor: colors.surface },
   addButton: {
     alignItems: 'center',
     backgroundColor: colors.surface,

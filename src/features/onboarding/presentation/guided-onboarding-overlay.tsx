@@ -6,13 +6,14 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   Text,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { GuidedOnboardingStep } from '@/features/onboarding/domain/guided-onboarding';
-import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
+import { colors, createThemedStyleSheet, modalCloseTarget, radius, spacing } from '@/shared/presentation/theme';
 
 interface GuidedOnboardingOverlayProps {
   onComplete: () => void;
@@ -72,14 +73,14 @@ export function GuidedOnboardingOverlay({
   return (
     <Modal
       animationType="fade"
-      onRequestClose={() => undefined}
+      onRequestClose={onDismiss}
       statusBarTranslucent
       transparent
       visible={visible}
     >
       <SafeAreaView style={styles.root}>
         <View style={styles.backdrop} />
-        <View accessibilityViewIsModal style={styles.card}>
+        <ScrollView key={step.id} accessibilityViewIsModal style={styles.card} contentContainerStyle={styles.stepContent}>
           <View style={styles.heading}>
             <View style={styles.icon}>
               <Icon color={colors.primaryPressed} size={23} />
@@ -172,7 +173,7 @@ export function GuidedOnboardingOverlay({
               </Text>
             </Pressable>
           </View>
-        </View>
+        </ScrollView>
       </SafeAreaView>
     </Modal>
   );
@@ -199,15 +200,16 @@ const styles = createThemedStyleSheet((colors) => ({
     borderRadius: radius.lg,
     borderWidth: 1,
     elevation: 14,
-    gap: spacing.xl,
+    flexGrow: 0,
+    maxHeight: '100%',
     maxWidth: 520,
-    padding: spacing.xl,
     shadowColor: colors.text,
     shadowOffset: { height: 14, width: 0 },
     shadowOpacity: 0.22,
     shadowRadius: 32,
     width: '100%',
   },
+  stepContent: { gap: spacing.lg, padding: spacing.lg },
   heading: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -231,18 +233,12 @@ const styles = createThemedStyleSheet((colors) => ({
   progressDot: {
     backgroundColor: colors.border,
     borderRadius: radius.pill,
+    flexShrink: 1,
     height: 7,
     width: 20,
   },
   progressDotActive: { backgroundColor: colors.coral, width: 34 },
-  closeButton: {
-    alignItems: 'center',
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.pill,
-    height: 42,
-    justifyContent: 'center',
-    width: 42,
-  },
+  closeButton: { ...modalCloseTarget, backgroundColor: colors.surfaceMuted },
   copy: { gap: spacing.sm },
   eyebrow: {
     color: colors.primaryPressed,
@@ -266,9 +262,9 @@ const styles = createThemedStyleSheet((colors) => ({
   },
   contextNoteText: {
     color: colors.primaryPressed,
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '800',
-    lineHeight: 16,
+    lineHeight: 19,
   },
   actions: { flexDirection: 'row', gap: spacing.md },
   skipButton: {

@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Download, FileText } from 'lucide-react-native';
+import { ChevronDown, ChevronLeft, ChevronRight, Download, FileText, SlidersHorizontal } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -51,6 +51,13 @@ export function CareHistoryControls({
   const [visibleMonth, setVisibleMonth] = useState(
     () => new Date(initialDate.getFullYear(), initialDate.getMonth(), 1),
   );
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterLabel = eventFilter === 'all'
+    ? 'Todos los cuidados'
+    : filterOptions.find((option) => option.value === eventFilter)?.label;
+  const dateLabel = selectedDate
+    ? new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium' }).format(new Date(`${selectedDate}T12:00:00`))
+    : 'Todos los días';
   const calendar = useMemo(
     () =>
       buildMonthCalendar(
@@ -68,9 +75,18 @@ export function CareHistoryControls({
   return (
     <View style={styles.container}>
       <View style={styles.topRow}>
-        <View>
-          <Text style={styles.title}>Consultar registros</Text>
-          <Text style={styles.subtitle}>Filtra por tipo o selecciona una fecha.</Text>
+        <View style={styles.filterSummary}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: filtersOpen }}
+            onPress={() => setFiltersOpen((open) => !open)}
+            style={({ pressed }) => [styles.filterToggle, pressed && styles.pressed]}
+          >
+            <SlidersHorizontal color={colors.primaryPressed} size={16} />
+            <Text style={styles.exportLabel}>Filtros</Text>
+            <ChevronDown color={colors.primaryPressed} size={16} />
+          </Pressable>
+          <Text style={styles.summaryLabel}>{dateLabel} · {filterLabel}</Text>
         </View>
         <View style={styles.exportActions}>
           <Pressable
@@ -116,96 +132,98 @@ export function CareHistoryControls({
         </View>
       </View>
 
-      <View accessibilityRole="tablist" style={styles.filters}>
-        {filterOptions.map((option) => {
-          const selected = option.value === eventFilter;
-          return (
-            <Pressable
-              accessibilityRole="tab"
-              accessibilityState={{ selected }}
-              key={option.value}
-              onPress={() => onChangeFilter(option.value)}
-              style={({ pressed }) => [
-                styles.filter,
-                selected && styles.filterSelected,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={[styles.filterText, selected && styles.filterTextSelected]}>
-                {option.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <View style={styles.calendar}>
-        <View style={styles.monthHeader}>
-          <Pressable
-            accessibilityLabel="Mes anterior"
-            onPress={() =>
-              setVisibleMonth(
-                (current) =>
-                  new Date(current.getFullYear(), current.getMonth() - 1, 1),
-              )
-            }
-            style={styles.monthButton}
-          >
-            <ChevronLeft color={colors.text} size={20} />
-          </Pressable>
-          <Text style={styles.monthLabel}>{monthLabel}</Text>
-          <Pressable
-            accessibilityLabel="Mes siguiente"
-            onPress={() =>
-              setVisibleMonth(
-                (current) =>
-                  new Date(current.getFullYear(), current.getMonth() + 1, 1),
-              )
-            }
-            style={styles.monthButton}
-          >
-            <ChevronRight color={colors.text} size={20} />
-          </Pressable>
-        </View>
-        <View style={styles.weekRow}>
-          {weekDays.map((day) => (
-            <Text key={day} style={styles.weekDay}>{day}</Text>
-          ))}
-        </View>
-        <View style={styles.days}>
-          {calendar.map((day) => {
-            const selected = day.dateKey === selectedDate;
+      {filtersOpen ? <>
+        <View style={styles.filters}>
+          {filterOptions.map((option) => {
+            const selected = option.value === eventFilter;
             return (
               <Pressable
-                accessibilityLabel={`Día ${day.day}`}
+                accessibilityRole="button"
                 accessibilityState={{ selected }}
-                key={day.dateKey}
-                onPress={() => onChangeDate(selected ? undefined : day.dateKey)}
+                key={option.value}
+                onPress={() => onChangeFilter(option.value)}
                 style={({ pressed }) => [
-                  styles.day,
-                  selected && styles.daySelected,
+                  styles.filter,
+                  selected && styles.filterSelected,
                   pressed && styles.pressed,
                 ]}
               >
-                <Text
-                  style={[
-                    styles.dayText,
-                    !day.isCurrentMonth && styles.dayTextOutside,
-                    selected && styles.dayTextSelected,
-                  ]}
-                >
-                  {day.day}
+                <Text style={[styles.filterText, selected && styles.filterTextSelected]}>
+                  {option.label}
                 </Text>
               </Pressable>
             );
           })}
         </View>
-        {selectedDate ? (
-          <Pressable onPress={() => onChangeDate(undefined)} style={styles.clearDate}>
-            <Text style={styles.clearDateText}>Ver todos los días</Text>
-          </Pressable>
-        ) : null}
-      </View>
+
+        <View style={styles.calendar}>
+          <View style={styles.monthHeader}>
+            <Pressable
+              accessibilityLabel="Mes anterior"
+              onPress={() =>
+                setVisibleMonth(
+                  (current) =>
+                    new Date(current.getFullYear(), current.getMonth() - 1, 1),
+                )
+              }
+              style={styles.monthButton}
+            >
+              <ChevronLeft color={colors.text} size={20} />
+            </Pressable>
+            <Text style={styles.monthLabel}>{monthLabel}</Text>
+            <Pressable
+              accessibilityLabel="Mes siguiente"
+              onPress={() =>
+                setVisibleMonth(
+                  (current) =>
+                    new Date(current.getFullYear(), current.getMonth() + 1, 1),
+                )
+              }
+              style={styles.monthButton}
+            >
+              <ChevronRight color={colors.text} size={20} />
+            </Pressable>
+          </View>
+          <View style={styles.weekRow}>
+            {weekDays.map((day) => (
+              <Text key={day} style={styles.weekDay}>{day}</Text>
+            ))}
+          </View>
+          <View style={styles.days}>
+            {calendar.map((day) => {
+              const selected = day.dateKey === selectedDate;
+              return (
+                <Pressable
+                  accessibilityLabel={`Día ${day.day}`}
+                  accessibilityState={{ selected }}
+                  key={day.dateKey}
+                  onPress={() => onChangeDate(selected ? undefined : day.dateKey)}
+                  style={({ pressed }) => [
+                    styles.day,
+                    selected && styles.daySelected,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.dayText,
+                      !day.isCurrentMonth && styles.dayTextOutside,
+                      selected && styles.dayTextSelected,
+                    ]}
+                  >
+                    {day.day}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {selectedDate ? (
+            <Pressable onPress={() => onChangeDate(undefined)} style={styles.clearDate}>
+              <Text style={styles.clearDateText}>Ver todos los días</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </> : null}
     </View>
   );
 }
@@ -226,8 +244,18 @@ const styles = createThemedStyleSheet((colors) => ({
     gap: spacing.md,
     justifyContent: 'space-between',
   },
-  title: { color: colors.text, fontSize: 18, fontWeight: '900' },
-  subtitle: { color: colors.textMuted, fontSize: 12, marginTop: spacing.xs },
+  filterSummary: { flex: 1, flexBasis: 185, gap: spacing.sm },
+  filterToggle: {
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: radius.md,
+    flexDirection: 'row',
+    gap: spacing.sm,
+    minHeight: 48,
+    paddingHorizontal: spacing.md,
+  },
+  summaryLabel: { color: colors.textMuted, fontSize: 13 },
   exportButton: {
     alignItems: 'center',
     backgroundColor: colors.aquaSoft,
@@ -257,6 +285,8 @@ const styles = createThemedStyleSheet((colors) => ({
   filter: {
     backgroundColor: colors.surfaceMuted,
     borderRadius: radius.pill,
+    justifyContent: 'center',
+    minHeight: 48,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
@@ -278,9 +308,9 @@ const styles = createThemedStyleSheet((colors) => ({
     alignItems: 'center',
     backgroundColor: colors.surface,
     borderRadius: radius.pill,
-    height: 36,
+    height: 48,
     justifyContent: 'center',
-    width: 36,
+    width: 48,
   },
   monthLabel: {
     color: colors.text,
@@ -300,14 +330,14 @@ const styles = createThemedStyleSheet((colors) => ({
   day: {
     alignItems: 'center',
     borderRadius: radius.sm,
-    height: 42,
+    minHeight: 48,
     justifyContent: 'center',
     width: '14.2857%',
   },
   daySelected: { backgroundColor: colors.text },
   dayText: { color: colors.text, fontSize: 12, fontWeight: '800' },
-  dayTextOutside: { color: colors.border },
+  dayTextOutside: { color: colors.textMuted },
   dayTextSelected: { color: colors.onAccent },
-  clearDate: { alignSelf: 'center', padding: spacing.sm },
+  clearDate: { alignSelf: 'center', justifyContent: 'center', minHeight: 48, padding: spacing.sm },
   clearDateText: { color: colors.primaryPressed, fontSize: 12, fontWeight: '900' },
 }));

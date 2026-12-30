@@ -28,6 +28,7 @@ import { PwaInstallPanel } from '@/features/pwa/presentation/pwa-install-panel';
 import { calendarEnabled, GoogleCalendarSettings } from '@/features/google-calendar/presentation/google-calendar-settings';
 import { createThemedStyleSheet, spacing } from '@/shared/presentation/theme';
 import { ThemePreferenceControl } from '@/shared/presentation/theme-preference-control';
+import { useThemePreference } from '@/shared/presentation/theme-preference-provider';
 
 export default function SettingsRoute() {
   const { session, status } = useAuth();
@@ -38,7 +39,7 @@ export default function SettingsRoute() {
       return;
     }
 
-    router.replace('/');
+    router.replace('/relevo');
   }, [router]);
 
   if (status === 'loading') {
@@ -59,7 +60,7 @@ export default function SettingsRoute() {
       }
       onReplayOnboarding={() => {
         requestGuidedOnboardingReplay(session.user.id);
-        router.replace('/');
+        router.replace('/relevo');
       }}
       userId={session.user.id}
     />
@@ -81,6 +82,7 @@ function AuthenticatedSettings({
   onReplayOnboarding: () => void;
   userId: string;
 }) {
+  useThemePreference();
   const context = useFamilyBabyContext(
     supabaseFamilyBabyContextRepository,
     userId,
@@ -145,6 +147,7 @@ function AuthenticatedSettings({
       deviceContent={deviceContent}
       profileContent={
         <ProfileAvatarEditor
+          displayName={activeFamily?.currentUserDisplayName}
           email={email}
           relationship={activeFamily?.currentUserRelationship}
           repository={supabaseProfileAvatarRepository}

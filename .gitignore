@@ -6,6 +6,10 @@
 .pnpm-install*.log
 
 # Expo
+/tmp/
+/output/pdf/
+/supabase/.temp/
+/docs/CARE_NAVIGATION_REVIEW.md
 .expo/
 dist/
 web-build/

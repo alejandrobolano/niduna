@@ -4,12 +4,13 @@ import {
   ActivityIndicator,
   Modal,
   Pressable,
+  ScrollView,
   Text,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
+import { colors, createThemedStyleSheet, modalCloseTarget, radius, spacing } from '@/shared/presentation/theme';
 import { useWebModalPresence } from '@/shared/presentation/use-web-modal-presence';
 
 type ConfirmationTone = 'danger' | 'primary';
@@ -81,77 +82,79 @@ export function ConfirmationModal({
           nativeID={animateOnWeb ? 'niduna-update-dialog' : undefined}
           style={styles.card}
         >
-          <View style={styles.heading}>
-            <View
-              style={[
-                styles.iconContainer,
-                tone === 'danger' ? styles.dangerIcon : styles.primaryIcon,
-              ]}
-            >
-              {icon}
-            </View>
-            <Pressable
-              accessibilityLabel="Cerrar confirmación"
-              accessibilityRole="button"
-              disabled={isPending}
-              onPress={close}
-              style={({ pressed }) => [
-                styles.closeButton,
-                pressed && styles.pressed,
-              ]}
-            >
-              <X color={colors.text} size={21} />
-            </Pressable>
-          </View>
-
-          <View style={styles.copy}>
-            <Text
-              style={[
-                styles.eyebrow,
-                tone === 'danger' ? styles.dangerEyebrow : styles.primaryEyebrow,
-              ]}
-            >
-              {eyebrow}
-            </Text>
-            <Text style={styles.title}>{title}</Text>
-            <Text style={styles.description}>{description}</Text>
-          </View>
-
-          {children}
-
-          <View style={styles.actions}>
-            {showCancel ? (
+          <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+            <View style={styles.heading}>
+              <View
+                style={[
+                  styles.iconContainer,
+                  tone === 'danger' ? styles.dangerIcon : styles.primaryIcon,
+                ]}
+              >
+                {icon}
+              </View>
               <Pressable
+                accessibilityLabel="Cerrar confirmación"
                 accessibilityRole="button"
                 disabled={isPending}
                 onPress={close}
                 style={({ pressed }) => [
-                  styles.button,
-                  styles.cancelButton,
+                  styles.closeButton,
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={styles.cancelText}>{cancelLabel}</Text>
+                <X color={colors.text} size={21} />
               </Pressable>
-            ) : null}
-            <Pressable
-              accessibilityRole="button"
-              disabled={isPending || !visible}
-              onPress={onConfirm}
-              style={({ pressed }) => [
-                styles.button,
-                tone === 'danger' ? styles.dangerButton : styles.primaryButton,
-                pressed && styles.pressed,
-                isPending && styles.disabled,
-              ]}
-            >
-              {isPending ? (
-                <ActivityIndicator color={colors.onAccent} />
-              ) : (
-                <Text style={styles.confirmText}>{confirmLabel}</Text>
-              )}
-            </Pressable>
-          </View>
+            </View>
+
+            <View style={styles.copy}>
+              <Text
+                style={[
+                  styles.eyebrow,
+                  tone === 'danger' ? styles.dangerEyebrow : styles.primaryEyebrow,
+                ]}
+              >
+                {eyebrow}
+              </Text>
+              <Text style={styles.title}>{title}</Text>
+              <Text style={styles.description}>{description}</Text>
+            </View>
+
+            {children}
+
+            <View style={styles.actions}>
+              {showCancel ? (
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={isPending}
+                  onPress={close}
+                  style={({ pressed }) => [
+                    styles.button,
+                    styles.cancelButton,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={styles.cancelText}>{cancelLabel}</Text>
+                </Pressable>
+              ) : null}
+              <Pressable
+                accessibilityRole="button"
+                disabled={isPending || !visible}
+                onPress={onConfirm}
+                style={({ pressed }) => [
+                  styles.button,
+                  tone === 'danger' ? styles.dangerButton : styles.primaryButton,
+                  pressed && styles.pressed,
+                  isPending && styles.disabled,
+                ]}
+              >
+                {isPending ? (
+                  <ActivityIndicator color={colors.onAccent} />
+                ) : (
+                  <Text style={styles.confirmText}>{confirmLabel}</Text>
+                )}
+              </Pressable>
+            </View>
+          </ScrollView>
         </View>
       </SafeAreaView>
     </Modal>
@@ -177,15 +180,15 @@ const styles = createThemedStyleSheet((colors) => ({
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
     elevation: 12,
-    gap: spacing.xl,
+    maxHeight: '100%',
     maxWidth: 460,
-    padding: spacing.xl,
     shadowColor: colors.text,
     shadowOffset: { height: 12, width: 0 },
     shadowOpacity: 0.2,
     shadowRadius: 28,
     width: '100%',
   },
+  body: { padding: spacing.lg, gap: spacing.lg },
   heading: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -200,14 +203,7 @@ const styles = createThemedStyleSheet((colors) => ({
   },
   dangerIcon: { backgroundColor: colors.peach },
   primaryIcon: { backgroundColor: colors.aquaSoft },
-  closeButton: {
-    alignItems: 'center',
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.pill,
-    height: 42,
-    justifyContent: 'center',
-    width: 42,
-  },
+  closeButton: { ...modalCloseTarget, backgroundColor: colors.surfaceMuted },
   copy: { gap: spacing.sm },
   eyebrow: { fontSize: 11, fontWeight: '900', letterSpacing: 1.4 },
   dangerEyebrow: { color: colors.coralPressed },
@@ -220,19 +216,22 @@ const styles = createThemedStyleSheet((colors) => ({
     lineHeight: 31,
   },
   description: { color: colors.textMuted, fontSize: 15, lineHeight: 22 },
-  actions: { flexDirection: 'row', gap: spacing.md },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   button: {
     alignItems: 'center',
     borderRadius: radius.md,
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 112,
+    minWidth: 0,
     justifyContent: 'center',
     minHeight: 50,
+    paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,
   },
   cancelButton: { backgroundColor: colors.surfaceMuted },
   dangerButton: { backgroundColor: colors.error },
   primaryButton: { backgroundColor: colors.primaryPressed },
-  cancelText: { color: colors.text, fontSize: 14, fontWeight: '900' },
+  cancelText: { textAlign: 'center', color: colors.text, fontSize: 14, fontWeight: '900' },
   confirmText: {
     color: colors.onAccent,
     fontSize: 14,

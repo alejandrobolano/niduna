@@ -2,15 +2,15 @@ import { X } from 'lucide-react-native';
 import type { PropsWithChildren, ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   Text,
   View,
 } from 'react-native';
 
+import { SheetModal } from '@/shared/presentation/sheet-modal';
 import { KeyboardAwareScrollView } from '@/shared/presentation/keyboard-aware-scroll-view';
-import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
+import { colors, createThemedStyleSheet, modalCloseTarget, radius, spacing } from '@/shared/presentation/theme';
 
 interface ResourceFormCardProps extends PropsWithChildren {
   tone?: 'plain' | 'outlined';
@@ -36,8 +36,7 @@ export function ResourceFormModal({
   visible,
 }: ResourceFormModalProps) {
   return (
-    <Modal
-      animationType="slide"
+    <SheetModal
       onRequestClose={onClose}
       transparent
       visible={visible}
@@ -74,7 +73,7 @@ export function ResourceFormModal({
           </KeyboardAwareScrollView>
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </SheetModal>
   );
 }
 
@@ -169,13 +168,6 @@ const styles = createThemedStyleSheet((colors) => ({
     width: 44,
   },
   modalTitle: { color: colors.text, flex: 1, fontSize: 21, fontWeight: '900' },
-  modalClose: {
-    alignItems: 'center',
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.pill,
-    height: 48,
-    justifyContent: 'center',
-    width: 48,
-  },
+  modalClose: { ...modalCloseTarget, backgroundColor: colors.surfaceMuted },
   modalForm: { gap: spacing.lg, paddingBottom: spacing.xxl, paddingTop: spacing.xl },
 }));

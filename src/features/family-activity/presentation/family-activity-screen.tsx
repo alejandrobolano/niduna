@@ -16,6 +16,7 @@ import type {
   FamilyAuditRepository,
 } from '@/features/family-activity/application/family-audit-repository';
 import { DataPagination } from '@/shared/presentation/data-pagination';
+import { ListSkeleton } from '@/shared/presentation/loading-skeleton';
 import {
   appScreenContentBottomPadding,
   appScreenSafeAreaEdges,
@@ -51,8 +52,8 @@ export function FamilyActivityScreen({
   repository,
   topContent,
 }: FamilyActivityScreenProps) {
-  const { width } = useWindowDimensions();
-  const isCompact = width < 720;
+  const { width, fontScale } = useWindowDimensions();
+  const isCompact = width < 884 || fontScale > 1.2;
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<CareHistoryPageSize>(20);
   const [result, setResult] = useState<FamilyAuditPage>();
@@ -97,14 +98,16 @@ export function FamilyActivityScreen({
 
           <View style={styles.tableCard}>
             <View style={styles.tableHeading}>
-              <View>
-                <Text style={styles.tableTitle}>Actividad familiar</Text>
+              <View style={styles.headingCopy}>
+                <Text accessibilityRole="header" style={styles.tableTitle}>Actividad familiar</Text>
                 <Text style={styles.tableSubtitle}>
                   {isLoading ? 'Actualizando…' : `${result?.total ?? 0} movimientos`}
                 </Text>
               </View>
               <Pressable
                 accessibilityLabel="Actualizar actividad"
+                accessibilityRole="button"
+                disabled={isLoading}
                 onPress={() => {
                   setIsLoading(true);
                   setHasError(false);
@@ -118,7 +121,9 @@ export function FamilyActivityScreen({
             {hasError ? (
               <Text accessibilityRole="alert" style={styles.error}>No pudimos cargar la actividad.</Text>
             ) : null}
-            {isCompact ? (
+            {isLoading && !result ? (
+              <ListSkeleton label="Cargando actividad familiar" />
+            ) : isCompact ? (
               <View style={styles.mobileList}>
                 {(result?.entries ?? []).map((entry) => (
                   <View key={entry.id} style={styles.mobileEntry}>
@@ -213,6 +218,7 @@ const styles = createThemedStyleSheet((colors) => ({
   heroIconCompact: { height: 48, width: 48 },
   tableCard: { backgroundColor: colors.surface, borderRadius: radius.lg, gap: spacing.lg, padding: spacing.lg },
   tableHeading: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
+  headingCopy: { flex: 1, minWidth: 0 },
   tableTitle: { color: colors.text, fontSize: 20, fontWeight: '900' },
   tableSubtitle: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
   refresh: { alignItems: 'center', backgroundColor: colors.aquaSoft, borderRadius: radius.pill, height: 48, justifyContent: 'center', width: 48 },

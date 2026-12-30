@@ -50,6 +50,7 @@ import {
   appScreenSafeAreaEdges,
 } from '@/shared/presentation/app-screen-layout';
 import { ConfirmationModal } from '@/shared/presentation/confirmation-modal';
+import { ListSkeleton } from '@/shared/presentation/loading-skeleton';
 import { DataPagination } from '@/shared/presentation/data-pagination';
 import { dateToIso } from '@/shared/presentation/date';
 import { KeyboardAwareScrollView } from '@/shared/presentation/keyboard-aware-scroll-view';
@@ -433,7 +434,7 @@ export function BabyExpensesScreen({
                 <RefreshCw color={colors.aqua} size={19} />
               </Pressable>
             </View>
-            {isLoading ? <ActivityIndicator color={colors.primaryPressed} size="large" /> : null}
+            {isLoading && !result?.expenses.length ? <ListSkeleton label="Cargando gastos" avatar={false} /> : null}
             {!isLoading && !result?.expenses.length ? (
               <View style={styles.emptyState}>
                 <ReceiptText color={colors.primaryPressed} size={34} />
@@ -501,7 +502,6 @@ const styles = createThemedStyleSheet((colors) => ({
   safeArea: { backgroundColor: colors.background, flex: 1 },
   page: { paddingBottom: appScreenContentBottomPadding },
   content: resourceScreenContentStyle,
-  iconButton: { alignItems: 'center', backgroundColor: colors.surfaceMuted, borderRadius: radius.pill, height: 46, justifyContent: 'center', width: 46 },
   errorBanner: { backgroundColor: colors.errorSoft, borderRadius: radius.md, color: colors.error, fontSize: 13, padding: spacing.lg },
   summaryCard: { alignItems: 'center', backgroundColor: colors.sky, borderRadius: radius.lg, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg, justifyContent: 'space-between', padding: spacing.xl },
   summaryLabel: { color: colors.primaryPressed, fontSize: 13, fontWeight: '800' },
@@ -509,7 +509,6 @@ const styles = createThemedStyleSheet((colors) => ({
   summaryMeta: { color: colors.textMuted, fontSize: 12 },
   primaryAction: { alignItems: 'center', backgroundColor: colors.coral, borderRadius: radius.pill, flexDirection: 'row', gap: spacing.sm, minHeight: 48, paddingHorizontal: spacing.xl },
   primaryActionText: { color: colors.onAccent, fontSize: 14, fontWeight: '900' },
-  formHeading: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
   sectionTitle: { color: colors.text, fontSize: 22, fontWeight: '900' },
   formGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },
   formGridCompact: { flexDirection: 'column' },

@@ -8,6 +8,7 @@ import type { FamilyBabyGroup } from '@/features/family/domain/family-baby-conte
 import { nativeCalendarReturnUrl, parseNativeCalendarReturn } from '@/features/google-calendar/domain/parse-native-calendar-return';
 import { hasCurrentFeedingCalendarEstimate } from '@/features/google-calendar/infrastructure/read-feeding-calendar-availability';
 import { supabase } from '@/shared/infrastructure/supabase/client';
+import { ListSkeleton } from '@/shared/presentation/loading-skeleton';
 import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
 
 export const calendarEnabled = process.env.EXPO_PUBLIC_NIDUNA_FEEDING_CALENDAR === 'true';
@@ -211,7 +212,7 @@ export function GoogleCalendarSettings({ families, activeFamilyId }: {
       ) : status === 'disconnecting' ? <Text style={styles.copy}>Retirando los eventos sincronizados…</Text> : null}
       {unavailableFamily === familyId ? (
         <Text accessibilityLiveRegion="polite" style={styles.copy}>No pudimos comprobar la conexión. Volveremos a intentarlo.</Text>
-      ) : !status ? <Text style={styles.copy}>Comprobando la conexión…</Text> : null}
+      ) : !status ? <ListSkeleton label="Comprobando la conexión de Google Calendar" rows={1} avatar={false} /> : null}
       <View style={styles.choices}>
         {status === 'active' ? <Pressable accessibilityRole="button"
           accessibilityState={{ disabled: busy || connecting }}
