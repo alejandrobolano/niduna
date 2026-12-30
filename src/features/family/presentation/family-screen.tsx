@@ -1,3 +1,4 @@
+import { formatExpiry, getOperationMessage } from './family-operation-messages';
 import {
   AlertCircle,
   Crown,
@@ -33,7 +34,6 @@ import {
   canTransferFamilyOwnership,
 } from '@/features/family/application/family-member-permissions';
 import {
-  FamilyOperationError,
   type FamilyRepository,
 } from '@/features/family/application/family-repository';
 import {
@@ -141,31 +141,6 @@ const relationshipLabels: Record<FamilyRelationship, string> = {
   professional_caregiver: 'Cuidador/a profesional',
   relative: 'Familiar',
 };
-
-function formatExpiry(value: string): string {
-  return new Intl.DateTimeFormat('es-ES', {
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    month: 'short',
-  }).format(new Date(value));
-}
-
-function getOperationMessage(error: unknown): string {
-  if (!(error instanceof FamilyOperationError)) {
-    return 'No pudimos completar la operación. Inténtalo de nuevo.';
-  }
-
-  const messages: Record<FamilyOperationError['reason'], string> = {
-    already_member: 'Ya formas parte de esta familia.',
-    invalid_code: 'El código no tiene un formato válido.',
-    not_allowed: 'Tu rol no permite realizar esta acción.',
-    unavailable: 'El código ha caducado, fue utilizado o está revocado.',
-    unknown: 'No pudimos completar la operación. Inténtalo de nuevo.',
-  };
-
-  return messages[error.reason];
-}
 
 interface FamilyScreenProps {
   babyGroups?: FamilyBabyGroup[];
@@ -1292,7 +1267,6 @@ const styles = createThemedStyleSheet((colors) => ({
     borderColor: colors.error,
     borderWidth: 1,
   },
-  noticeMark: { color: colors.text, fontSize: 18, fontWeight: '900' },
   noticeText: { color: colors.text, flex: 1, fontSize: 13, lineHeight: 18 },
   familySelector: { gap: spacing.sm },
   familyChip: {
@@ -1386,15 +1360,6 @@ const styles = createThemedStyleSheet((colors) => ({
     gap: spacing.md,
     padding: spacing.md,
   },
-  memberAvatar: {
-    alignItems: 'center',
-    backgroundColor: colors.butterSoft,
-    borderRadius: radius.pill,
-    height: 44,
-    justifyContent: 'center',
-    width: 44,
-  },
-  memberAvatarText: { color: colors.text, fontSize: 17, fontWeight: '900' },
   memberRowCompact: { flexWrap: 'wrap' },
   memberCopy: { flex: 1, minWidth: 0 },
   memberName: { color: colors.text, fontSize: 14, fontWeight: '800' },

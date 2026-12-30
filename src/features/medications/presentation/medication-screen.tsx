@@ -1,3 +1,4 @@
+import { messageFor, useAdministrationHistory } from './use-administration-history';
 import { Archive, Check, Download, Pencil, Pill, Plus, RotateCcw, Syringe, X } from 'lucide-react-native';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, Text, useWindowDimensions, View } from 'react-native';
@@ -9,12 +10,8 @@ import {
   canRecordMedicationAdministration,
 } from '@/features/medications/application/medication-permissions';
 import {
-  MedicationError,
   type BabyMedicationDraft,
-  type MedicationAdministrationFilterOption,
   type MedicationAdministrationDraft,
-  type MedicationAdministrationPage,
-  type MedicationPageSize,
   type MedicationRepository,
 } from '@/features/medications/application/medication-repository';
 import {
@@ -24,15 +21,11 @@ import {
 import {
   formatDose,
   createLocalAdministrationTimestamp,
-  createMedicationPresetRange,
   medicationCategoryLabels,
-  medicationRangeToTimestamps,
   parseDoseAmount,
   type BabyMedication,
   type BabyMedicationCategory,
   type BabyMedicationStatus,
-  type MedicationDateRange,
-  type MedicationRangePreset,
   type MedicationAdministration,
 } from '@/features/medications/domain/baby-medication';
 import { exportMedicationFile } from '@/features/medications/infrastructure/medication-file';
@@ -81,16 +74,6 @@ interface MedicationScreenProps {
   repository: MedicationRepository;
   topContent?: ReactNode;
   userId: string;
-}
-
-function messageFor(error: unknown): string {
-  if (error instanceof MedicationError && error.reason === 'not_allowed')
-    return 'No tienes permiso para realizar este cambio.';
-  if (error instanceof MedicationError && error.reason === 'invalid')
-    return 'Revisa la dosis, la unidad y los demás datos.';
-  if (error instanceof MedicationError && error.reason === 'not_found')
-    return 'Este registro ya no está disponible.';
-  return 'No pudimos completar la acción. Comprueba la conexión e inténtalo de nuevo.';
 }
 
 function formatDateTime(value: string): string {
@@ -156,16 +139,6 @@ export function MedicationScreen({
   const [mode, setMode] = useState<ViewMode>('administrations');
   const [medications, setMedications] = useState<BabyMedication[]>([]);
   const [showRetiredProducts, setShowRetiredProducts] = useState(false);
-  const [showRetiredAdministrations, setShowRetiredAdministrations] = useState(false);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState<MedicationPageSize>(20);
-  const [administrations, setAdministrations] = useState<MedicationAdministrationPage>();
-  const [administrationFilterOptions, setAdministrationFilterOptions] = useState<
-    MedicationAdministrationFilterOption[]
-  >([]);
-  const [medicationFilter, setMedicationFilter] = useState('all');
-  const [rangePreset, setRangePreset] = useState<MedicationRangePreset>('month');
-  const [range, setRange] = useState<MedicationDateRange>(() => createMedicationPresetRange('month'));
   const [reload, setReload] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -216,31 +189,13 @@ export function MedicationScreen({
         })),
     [medications],
   );
-  const filterOptions = useMemo(
-    () => [
-      { label: 'Todos los medicamentos y vacunas', value: 'all' },
-      ...administrationFilterOptions.map((item) => ({
-        label: item.name,
-        supportingText: item.presentation,
-        value: item.medicationId,
-      })),
-    ],
-    [administrationFilterOptions],
-  );
-  const administrationScopeFilters = useMemo(
-    () => ({
-      ...medicationRangeToTimestamps(range),
-      retired: showRetiredAdministrations,
-    }),
-    [range, showRetiredAdministrations],
-  );
-  const administrationFilters = useMemo(
-    () => ({
-      ...administrationScopeFilters,
-      medicationId: medicationFilter === 'all' ? undefined : medicationFilter,
-    }),
-    [administrationScopeFilters, medicationFilter],
-  );
+  const {
+    administrations, administrationFilters, filterOptions, medicationFilter, setMedicationFilter,
+    page, setPage, pageSize, setPageSize, range, setRange, rangePreset, selectRangePreset,
+    showRetiredAdministrations, setShowRetiredAdministrations,
+  } = useAdministrationHistory({
+    babyId, enabled: mode === 'administrations', reload, repository, setLoading, setError,
+  });
 
   useEffect(() => {
     let active = true;
@@ -253,37 +208,6 @@ export function MedicationScreen({
       active = false;
     };
   }, [babyId, reload, repository, showRetiredProducts]);
-
-  useEffect(() => {
-    if (mode !== 'administrations') return;
-    let active = true;
-    void repository
-      .loadAdministrationPage(babyId, page, pageSize, administrationFilters)
-      .then((result) => active && setAdministrations(result))
-      .catch((reason) => active && setError(messageFor(reason)))
-      .finally(() => active && setLoading(false));
-    return () => {
-      active = false;
-    };
-  }, [administrationFilters, babyId, mode, page, pageSize, reload, repository]);
-
-  useEffect(() => {
-    if (mode !== 'administrations') return;
-    let active = true;
-    void repository
-      .loadAdministrationFilterOptions(babyId, administrationScopeFilters)
-      .then((options) => {
-        if (!active) return;
-        setAdministrationFilterOptions(options);
-        setMedicationFilter((current) =>
-          current === 'all' || options.some((option) => option.medicationId === current) ? current : 'all',
-        );
-      })
-      .catch((reason) => active && setError(messageFor(reason)));
-    return () => {
-      active = false;
-    };
-  }, [administrationScopeFilters, babyId, mode, reload, repository]);
 
   function clearMedicationForm() {
     setCategory('medication');
@@ -313,12 +237,6 @@ export function MedicationScreen({
     setError(undefined);
     setPage(1);
     setMode(nextMode);
-  }
-
-  function selectRangePreset(nextPreset: MedicationRangePreset) {
-    setRangePreset(nextPreset);
-    if (nextPreset !== 'custom') setRange(createMedicationPresetRange(nextPreset));
-    setPage(1);
   }
 
   function editMedication(item: BabyMedication) {
@@ -1210,20 +1128,6 @@ const styles = createThemedStyleSheet((theme) => ({
     padding: spacing.lg,
   },
   errorText: { color: theme.error, flex: 1, fontSize: 13, fontWeight: '700' },
-  formHeading: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: spacing.md,
-    justifyContent: 'space-between',
-  },
-  iconButton: {
-    alignItems: 'center',
-    backgroundColor: theme.surfaceMuted,
-    borderRadius: radius.pill,
-    height: 48,
-    justifyContent: 'center',
-    width: 48,
-  },
   saveAction: {
     alignItems: 'center',
     backgroundColor: theme.primary,

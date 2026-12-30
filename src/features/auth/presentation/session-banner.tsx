@@ -148,7 +148,6 @@ export function SessionBanner({
                   <AccountIdentity
                     displayName={displayName}
                     email={email}
-                    caption="Sesión protegida en este dispositivo"
                     avatar={
                       <AnimalAvatar accessibilityLabel="Tu avatar" photoUrl={avatarUrl} size={52}
                         variant={resolveMemberAvatar(avatarKey, relationship)} />
@@ -254,15 +253,6 @@ const styles = createThemedStyleSheet((colors) => ({
     minHeight: 48,
     width: 48,
   },
-  avatar: {
-    alignItems: 'center',
-    backgroundColor: colors.lavenderSoft,
-    borderRadius: radius.pill,
-    height: 34,
-    justifyContent: 'center',
-    width: 34,
-  },
-  avatarText: { color: colors.lavender, fontSize: 14, fontWeight: '900' },
   modalRoot: { flex: 1 },
   backdrop: {
     backgroundColor: 'rgba(25, 31, 52, 0.28)',

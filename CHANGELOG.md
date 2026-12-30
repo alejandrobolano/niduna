@@ -7,7 +7,7 @@ versión correspondiente.
 
 ## Unreleased
 
-- Ajustes actualiza los colores al cambiar de tema y muestra el nombre y el correo igual que el panel de cuenta.
+- Ajustes actualiza los colores al cambiar de tema. En Ajustes y en el panel de cuenta puedes tocar el correo o pasar el cursor sobre él para verlo completo.
 
 - Mejoramos la carga de Historias y del resumen de Registro, los controles de cierre y la lectura de la introducción en pantallas pequeñas.
 

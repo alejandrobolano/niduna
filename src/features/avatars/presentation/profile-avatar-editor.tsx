@@ -77,7 +77,6 @@ export function ProfileAvatarEditor({ displayName, email, relationship, reposito
       <AccountIdentity
         displayName={displayName}
         email={email}
-        caption="Toca tu avatar para elegir un animalito o una foto."
         avatar={
           <Pressable
             accessibilityHint="Abre el selector de avatar"

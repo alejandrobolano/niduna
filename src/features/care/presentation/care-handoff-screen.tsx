@@ -1,3 +1,4 @@
+import { formatWeight, getMeasurementDetail, getWeightProgressDescription } from './handoff-measurements';
 import {
   BabyIcon,
   ChevronDown,
@@ -55,7 +56,6 @@ import type {
   CareTimelineItem,
   DiaperEvent,
   FeedingEvent,
-  MeasurementEvent,
 } from '@/features/care/domain/care-event';
 import { formatCareDuration, formatCareEventRecency } from '@/features/care/domain/care-time';
 import { formatFeedingVolume, type FeedingVolumeUnit } from '@/features/care/domain/feeding-volume';
@@ -101,14 +101,6 @@ const diaperLabels: Record<DiaperEvent['condition'], string> = {
   both: 'Pipí y caca',
   dirty: 'Caca',
   wet: 'Pipí',
-};
-
-const measurementSourceLabels: Record<string, string> = {
-  birth: 'Nacimiento',
-  home: 'Casa',
-  hospital: 'Hospital',
-  other: 'Otro',
-  pediatrician: 'Pediatría',
 };
 
 interface CareHandoffScreenProps {
@@ -211,51 +203,6 @@ function getFeedingDetail(event: FeedingEvent, volumeUnit: FeedingVolumeUnit): s
   ].filter(Boolean);
 
   return details.join(' · ') || 'Sin detalles adicionales';
-}
-
-function formatWeight(weightGrams: number): string {
-  return `${new Intl.NumberFormat('es-ES', {
-    maximumFractionDigits: 3,
-    minimumFractionDigits: 3,
-  }).format(weightGrams / 1000)} kg`;
-}
-
-function getWeightProgressDescription(differenceGrams: number): string {
-  const formattedDifference = new Intl.NumberFormat('es-ES').format(
-    Math.abs(differenceGrams),
-  );
-
-  if (differenceGrams > 0) {
-    return `Ha ganado ${formattedDifference} g desde el nacimiento.`;
-  }
-
-  if (differenceGrams < 0) {
-    return `Está ${formattedDifference} g por debajo de su peso al nacer.`;
-  }
-
-  return 'Mantiene su peso de nacimiento.';
-}
-
-function getMeasurementDetail(event: MeasurementEvent): string {
-  const values = [
-    event.weightGrams !== undefined
-      ? formatWeight(event.weightGrams)
-      : undefined,
-    event.lengthMillimeters !== undefined
-      ? `${new Intl.NumberFormat('es-ES', {
-          maximumFractionDigits: 1,
-        }).format(event.lengthMillimeters / 10)} cm`
-      : undefined,
-    event.headCircumferenceMillimeters !== undefined
-      ? `PC ${new Intl.NumberFormat('es-ES', {
-          maximumFractionDigits: 1,
-        }).format(event.headCircumferenceMillimeters / 10)} cm`
-      : undefined,
-  ].filter(Boolean);
-
-  return `${values.join(' · ')} · ${
-    measurementSourceLabels[event.source] ?? event.source
-  }`;
 }
 
 function getEventPresentation(event: CareTimelineItem, now: Date, volumeUnit: FeedingVolumeUnit) {
@@ -1578,7 +1525,6 @@ const styles = createThemedStyleSheet((colors) => ({
     justifyContent: 'center',
     width: 44,
   },
-  timelineGlyphText: { fontSize: 20, fontWeight: '900' },
   timelineCopy: { flex: 1, gap: spacing.xs },
   timelineTitleRow: {
     alignItems: 'center',

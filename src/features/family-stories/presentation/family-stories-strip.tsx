@@ -650,7 +650,6 @@ const styles = createThemedStyleSheet((colors) => ({
   progressFill: { backgroundColor: colors.white, height: '100%' },
   viewerHeader: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, left: spacing.md, position: 'absolute', right: spacing.md, top: spacing.xl },
   viewerAuthorBadge: { alignItems: 'center', backgroundColor: colors.lavender, borderRadius: radius.pill, height: 38, justifyContent: 'center', width: 38 },
-  viewerAuthorImage: { borderRadius: radius.pill, height: '100%', width: '100%' },
   viewerAuthorCopy: { flex: 1 },
   viewerAuthorName: { color: colors.white, fontSize: 14, fontWeight: '900' },
   viewerTime: { color: '#FFFFFFBB', fontSize: 11, fontWeight: '700' },
@@ -680,5 +679,4 @@ const styles = createThemedStyleSheet((colors) => ({
   confirmationRetireButton: { backgroundColor: colors.error },
   confirmationCancelText: { color: colors.text, fontSize: 14, fontWeight: '900' },
   confirmationRetireText: { color: colors.onAccent, fontSize: 14, fontWeight: '900' },
-  avatarImage: { borderRadius: radius.pill, height: '100%', width: '100%' },
 }));

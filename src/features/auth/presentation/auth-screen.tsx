@@ -430,13 +430,6 @@ const styles = createThemedStyleSheet((colors) => ({
     gap: spacing.md,
     padding: spacing.md,
   },
-  errorMark: {
-    color: colors.error,
-    fontSize: 18,
-    fontWeight: '900',
-    textAlign: 'center',
-    width: 24,
-  },
   errorText: { color: colors.error, flex: 1, fontSize: 12, lineHeight: 17 },
   securityNote: {
     alignItems: 'center',
@@ -454,7 +447,6 @@ const styles = createThemedStyleSheet((colors) => ({
     justifyContent: 'center',
     width: 40,
   },
-  securityMarkText: { color: colors.primaryPressed, fontSize: 17, fontWeight: '900' },
   securityCopy: { flex: 1 },
   securityTitle: { color: colors.text, fontSize: 14, fontWeight: '800' },
   securityText: { color: colors.textMuted, fontSize: 12, lineHeight: 17, marginTop: spacing.xs },
