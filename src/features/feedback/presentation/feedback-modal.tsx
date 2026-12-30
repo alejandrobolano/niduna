@@ -91,7 +91,7 @@ export function FeedbackModal({ onClose }: { onClose: () => void }) {
         <>
           <Text style={styles.copy}>Tu mensaje será público en {discussionsLink}. No enviaremos tu perfil ni tu correo a GitHub.</Text>
           <Text style={styles.copy}>
-            ¿Necesitas ayuda personalizada? Escríbenos en privado a{' '}
+            ¿Necesitas ayuda personalizada? Escribe por privado a{' '}
             <Text accessibilityRole="link" style={styles.link} onPress={() => void openLink(`mailto:${supportEmail}`)}>{supportEmail}</Text>.
           </Text>
           <View style={styles.options}>
