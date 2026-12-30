@@ -106,6 +106,38 @@ versión correspondiente.
 * abre los accesos del widget en el bebé correcto y evita cargas duplicadas en Relevo
 * distribuye las tres tarjetas del widget de forma homogénea en todo el ancho disponible
 
+## [2.0.0](https://github.com/alejandrobolano/niduna/compare/niduna-v1.21.0...niduna-v2.0.0) (2026-12-30)
+
+
+### Nuevas funciones
+
+* adapt settings and loading states and schedule feeding reminders ([317d260](https://github.com/alejandrobolano/niduna/commit/317d2607eeffebc59c5126eb1d76fb88e2d9d6a0))
+* add section routes and polish the care handoff ([074e2a2](https://github.com/alejandrobolano/niduna/commit/074e2a2b095c49e92baa00cf9e3ddabebdb72c20))
+* collect private feedback and publish reviewed discussions ([024ed66](https://github.com/alejandrobolano/niduna/commit/024ed66914d8303f217ae175e0c490d95d8e5927))
+* enhance family screen layout and add member management features ([fb2fdc0](https://github.com/alejandrobolano/niduna/commit/fb2fdc0b6fe8391ce6531f972ddb270d9be7def7))
+* **feedback:** link public discussions and private support ([04b3f02](https://github.com/alejandrobolano/niduna/commit/04b3f02430c508ffe633acdd9956a41b028a03bf))
+* **feedback:** publish discussions as a repository-scoped GitHub App ([54d3b1b](https://github.com/alejandrobolano/niduna/commit/54d3b1bfecdf7d7dd0267b1f78450857a82d3c80))
+* gate public feedback per environment and refine mobile care screens ([ec2a486](https://github.com/alejandrobolano/niduna/commit/ec2a486844d8832fa65c100c040bafeb7e54b493))
+* publish confirmed feedback directly to Discussions ([5f8d0fd](https://github.com/alejandrobolano/niduna/commit/5f8d0fd403f6fec0627698a6b61e742d53119b0b))
+* redesign care history and baby profile ([014abf2](https://github.com/alejandrobolano/niduna/commit/014abf2988198c17467a926360cd74260fb7335a))
+* redesign the care handoff overview ([9c444bb](https://github.com/alejandrobolano/niduna/commit/9c444bbc50288738b5ccc30046cf137c56a0cc8e))
+* redesign the care handoff overview ([0372f0a](https://github.com/alejandrobolano/niduna/commit/0372f0ac2dc4f0d7a52a571a8187950276d68397))
+
+
+### Correcciones
+
+* **feedback:** adjust private support wording ([25711d0](https://github.com/alejandrobolano/niduna/commit/25711d09c221bb185660768247a17c11db33225f))
+* **feedback:** reject redirects using Workers-compatible manual mode ([05a3ee0](https://github.com/alejandrobolano/niduna/commit/05a3ee06a208cb22744ab7f36c1fc74f7204f765))
+* keep expense currencies in one responsive row ([f1e786c](https://github.com/alejandrobolano/niduna/commit/f1e786cf160f52d21b21c73a13587b811a381338))
+* keep mobile care actions accessible around stories ([0469fca](https://github.com/alejandrobolano/niduna/commit/0469fca609cca818b0442f86d78e179d494ff310))
+* keep navigation visible while loading and scope family activity ([3119e4d](https://github.com/alejandrobolano/niduna/commit/3119e4d7d5a5a145b0f200a6ee0a71a01810222f))
+* refresh settings on theme changes and share account identity ([203a973](https://github.com/alejandrobolano/niduna/commit/203a973022fa4789ef3e79e5c03c75e4804f0063))
+
+
+### Mantenimiento
+
+* isolate care presentation logic and compact account identity ([423df9f](https://github.com/alejandrobolano/niduna/commit/423df9ffa66f95732f120014c282fe2c933ef3aa))
+
 ## [1.21.0](https://github.com/alejandrobolano/niduna/compare/niduna-v1.20.0...niduna-v1.21.0) (2026-12-27)
 
 
