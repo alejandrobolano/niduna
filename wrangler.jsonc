@@ -2,6 +2,7 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "niduna-dev",
   "main": "worker/feedback.mjs",
+  "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true, "traces": { "enabled": true, "head_sampling_rate": 0.01 } },
   "compatibility_date": "2026-07-26",
   "workers_dev": false,

@@ -1,4 +1,5 @@
 import { prepareFeedback } from '../src/features/feedback/domain/feedback.ts';
+import { getFeedbackToken } from './github-app.mjs';
 
 const categories = {
   ideas: 'DIC_kwDOTlH_t84DOtH5',
@@ -14,7 +15,7 @@ async function submit(request, env) {
   if (request.method !== 'POST') return reply(405);
   const authorization = request.headers.get('Authorization');
   if (!authorization?.startsWith('Bearer ')) return reply(401);
-  if (!env.GITHUB_DISCUSSIONS_TOKEN || !env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY) return reply(503);
+  if (!env.GITHUB_APP_CLIENT_ID || !env.GITHUB_APP_PRIVATE_KEY || !env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY) return reply(503);
   const size = Number(request.headers.get('Content-Length'));
   if (!Number.isSafeInteger(size) || size <= 0 || size > 20000) return reply(413);
   if (!request.headers.get('Content-Type')?.startsWith('application/json')) return reply(415);
@@ -24,7 +25,8 @@ async function submit(request, env) {
 
   const denied = await checkAccess(authorization, env);
   if (denied) return denied;
-  return createDiscussion(draft, env.GITHUB_DISCUSSIONS_TOKEN);
+  const token = await getFeedbackToken(env.GITHUB_APP_CLIENT_ID, env.GITHUB_APP_PRIVATE_KEY).catch(() => null);
+  return token ? createDiscussion(draft, token) : reply(503);
 }
 
 async function checkAccess(authorization, env) {
@@ -41,6 +43,7 @@ async function checkAccess(authorization, env) {
 
 async function createDiscussion(draft, token) {
   const result = await fetch('https://api.github.com/graphql', {
+    redirect: 'error',
     method: 'POST',
     headers: {
       Authorization: 'Bearer ' + token,

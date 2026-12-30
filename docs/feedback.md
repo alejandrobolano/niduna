@@ -1,7 +1,10 @@
 # Public feedback
 
-The account menu opens a preview and requires a separate public confirmation. The Worker at POST /api/feedback validates the signed-in user against Supabase Auth. No feedback is stored there. The repository and category IDs are fixed server-side. Both environments publish to the same public Discussions board using the token owner's identity.
+The account menu opens a preview and requires a separate public confirmation. The Worker at POST /api/feedback validates the signed-in user against Supabase Auth. No feedback is stored there. The repository and category IDs are fixed server-side. Both environments publish to the same public Discussions board as the GitHub App, without sending the user's account fields.
 
-Set GITHUB_DISCUSSIONS_TOKEN as an encrypted Worker secret on niduna-dev and separately on niduna before release. Use a dedicated account with a fine-grained token restricted to alejandrobolano/niduna and Discussions write permission. Never use EXPO_PUBLIC for this token. Deployment injects the existing public Supabase URL and publishable key.
+1. Register a private GitHub App without webhooks or user authorization. Grant only Discussions read/write and the mandatory Metadata read permission. Install on alejandrobolano/niduna only.
+2. Generate a private key. Set GITHUB_APP_CLIENT_ID (Client ID, not Client secret) and GITHUB_APP_PRIVATE_KEY (entire PEM including header and footer) as encrypted runtime secrets on niduna-dev. Never include these in Expo or Wrangler vars. Deployment injects the existing public Supabase URL and publishable key.
+3. Check the author on a public test discussion. Remove GITHUB_DISCUSSIONS_TOKEN and revoke the old personal token if dedicated to feedback. Existing posts retain their original author.
+4. Configure niduna separately for production, preferably with a separate app. The Worker discovers the installation and requests a repository-scoped token for each submission. It never falls back to personal credentials.
 
 Run pnpm test for mocked publishing tests. Verify unauthorized requests are rejected and missing configuration returns 503. Do not retry an uncertain post without checking Discussions first.

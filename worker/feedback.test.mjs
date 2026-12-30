@@ -1,9 +1,13 @@
+import { Buffer } from 'node:buffer';
+import { generateKeyPairSync, verify } from 'node:crypto';
 import { afterEach, expect, it, vi } from 'vitest';
 import worker from './feedback.mjs';
 
 const draft = { subject: 'Test title', message: 'A new suggestion', category: 'ideas', confirmPublic: true };
+const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const env = { SUPABASE_URL: 'https://auth.example.org', SUPABASE_PUBLISHABLE_KEY: 'test',
-  GITHUB_DISCUSSIONS_TOKEN: 'server', FEEDBACK_LIMIT: { limit: async () => ({ success: true }) } };
+  GITHUB_APP_CLIENT_ID: 'test-client', GITHUB_APP_PRIVATE_KEY: privateKey.export({ format: 'pem', type: 'pkcs1' }),
+  FEEDBACK_LIMIT: { limit: async () => ({ success: true }) } };
 const url = 'https://github.com/alejandrobolano/niduna/discussions/12';
 function send(input, config = env) {
   const body = JSON.stringify(input);
@@ -17,13 +21,37 @@ afterEach(() => vi.unstubAllGlobals());
 it.each([['ideas','DIC_kwDOTlH_t84DOtH5'],['general','DIC_kwDOTlH_t84DOtH3'],['q-a','DIC_kwDOTlH_t84DOtH4']])('routes %s without identity fields', async (category, categoryId) => {
   const request = vi.fn()
     .mockResolvedValueOnce(Response.json({ id: 'id', email_confirmed_at: 'date' }))
+    .mockResolvedValueOnce(Response.json({ id: 123 }))
+    .mockResolvedValueOnce(Response.json({ token: 'installation-token' }))
     .mockResolvedValueOnce(Response.json({ data: { createDiscussion: { discussion: { url } } } }));
   vi.stubGlobal('fetch', request);
   const response = await send({ ...draft, category, email: 'private@example.org' });
   expect(response.status).toBe(201);
-  expect(JSON.parse(request.mock.calls[1][1].body).variables.input).toEqual({
+  const [, [lookup, app], [exchange, scope], [endpoint, post]] = request.mock.calls;
+  expect(lookup).toBe('https://api.github.com/repos/alejandrobolano/niduna/installation');
+  const [header, claims, signature] = app.headers.Authorization.slice(7).split('.');
+  expect(verify('RSA-SHA256', Buffer.from(header + '.' + claims), publicKey, Buffer.from(signature, 'base64url'))).toBe(true);
+  expect(JSON.parse(Buffer.from(claims, 'base64url').toString()).iss).toBe('test-client');
+  expect(exchange).toBe('https://api.github.com/app/installations/123/access_tokens');
+  expect(JSON.parse(scope.body)).toEqual({ repositories: ['niduna'], permissions: { discussions: 'write' } });
+  expect(endpoint).toBe('https://api.github.com/graphql');
+  expect(post.headers.Authorization).toBe('Bearer installation-token');
+  expect(JSON.parse(post.body).variables.input).toEqual({
     repositoryId: 'R_kgDOTlH_tw', categoryId, title: draft.subject, body: '    ' + draft.message,
   });
+});
+
+it('never falls back to a personal token when the app is unavailable', async () => {
+  const request = vi.fn()
+    .mockResolvedValueOnce(Response.json({ id: 'id', email_confirmed_at: 'date' }))
+    .mockResolvedValueOnce(Response.json({ id: 123 }))
+    .mockResolvedValueOnce(new Response(null, { status: 403 }));
+  vi.stubGlobal('fetch', request);
+  const config = { ...env, GITHUB_DISCUSSIONS_TOKEN: 'legacy' };
+  expect((await send(draft, { ...config, GITHUB_APP_PRIVATE_KEY: '' })).status).toBe(503);
+  expect(request).not.toHaveBeenCalled();
+  expect((await send(draft, config)).status).toBe(503);
+  expect(request).toHaveBeenCalledTimes(3);
 });
 
 it.each([{ confirmPublic: false }, { category: 'announcements' }, { message: 'contact@example.org' }, { subject: '' }])('rejects unsafe submissions', async change => {
