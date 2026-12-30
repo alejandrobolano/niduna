@@ -1,3 +1,4 @@
+import { AccountIdentity } from '@/features/auth/presentation/account-identity';
 import { Pencil } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -8,16 +9,17 @@ import { AvatarImagePickerError, pickAndPrepareAvatarImage } from '@/features/av
 import { AnimalAvatar } from '@/features/avatars/presentation/animal-avatar';
 import { AvatarPickerModal } from '@/features/avatars/presentation/avatar-picker-modal';
 import type { FamilyRelationship } from '@/features/family/domain/family';
-import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
+import { colors, createThemedStyleSheet, radius } from '@/shared/presentation/theme';
 
 interface ProfileAvatarEditorProps {
+  displayName?: string;
   email: string;
   relationship?: FamilyRelationship;
   repository: ProfileAvatarRepository;
   userId: string;
 }
 
-export function ProfileAvatarEditor({ email, relationship, repository, userId }: ProfileAvatarEditorProps) {
+export function ProfileAvatarEditor({ displayName, email, relationship, repository, userId }: ProfileAvatarEditorProps) {
   const [avatarKey, setAvatarKey] = useState<MemberAvatarVariant>();
   const [photoUrl, setPhotoUrl] = useState<string>();
   const [isPickerOpen, setIsPickerOpen] = useState(false);
@@ -72,16 +74,23 @@ export function ProfileAvatarEditor({ email, relationship, repository, userId }:
 
   return (
     <>
-      <View style={styles.identity}>
-        <Pressable accessibilityHint="Abre el selector de avatar" accessibilityLabel="Cambiar tu avatar" accessibilityRole="button" onPress={() => setIsPickerOpen(true)} style={({ pressed }) => [styles.avatarButton, pressed && styles.pressed]}>
-          <AnimalAvatar accessibilityLabel="Tu avatar" photoUrl={photoUrl} size={64} variant={resolvedAvatar} />
-          <View style={styles.editBadge}><Pencil color={colors.onAccent} size={13} /></View>
-        </Pressable>
-        <View style={styles.copy}>
-          <Text numberOfLines={2} style={styles.email}>{email}</Text>
-          <Text style={styles.caption}>Toca tu avatar para elegir un animalito o una foto.</Text>
-        </View>
-      </View>
+      <AccountIdentity
+        displayName={displayName}
+        email={email}
+        caption="Toca tu avatar para elegir un animalito o una foto."
+        avatar={
+          <Pressable
+            accessibilityHint="Abre el selector de avatar"
+            accessibilityLabel="Cambiar tu avatar"
+            accessibilityRole="button"
+            onPress={() => setIsPickerOpen(true)}
+            style={({ pressed }) => [styles.avatarButton, pressed && styles.pressed]}
+          >
+            <AnimalAvatar accessibilityLabel="Tu avatar" photoUrl={photoUrl} size={64} variant={resolvedAvatar} />
+            <View style={styles.editBadge}><Pencil color={colors.onAccent} size={13} /></View>
+          </Pressable>
+        }
+      />
       {error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}
       <AvatarPickerModal
         current={resolvedAvatar}
@@ -99,12 +108,8 @@ export function ProfileAvatarEditor({ email, relationship, repository, userId }:
 }
 
 const styles = createThemedStyleSheet((colors) => ({
-  identity: { alignItems: 'center', flexDirection: 'row', gap: spacing.lg },
   avatarButton: { borderRadius: radius.pill, position: 'relative' },
   editBadge: { alignItems: 'center', backgroundColor: colors.coral, borderColor: colors.surface, borderRadius: radius.pill, borderWidth: 2, bottom: -2, height: 25, justifyContent: 'center', position: 'absolute', right: -2, width: 25 },
-  copy: { flex: 1 },
-  email: { color: colors.text, fontSize: 14, fontWeight: '900' },
-  caption: { color: colors.textMuted, fontSize: 12, lineHeight: 17, marginTop: spacing.xs },
   error: { color: colors.error, fontSize: 12 },
   pressed: { opacity: 0.72, transform: [{ scale: 0.97 }] },
 }));

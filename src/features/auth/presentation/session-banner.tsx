@@ -1,3 +1,4 @@
+import { AccountIdentity } from '@/features/auth/presentation/account-identity';
 import Constants from 'expo-constants';
 import { ChevronRight, History, MessageSquarePlus, Settings2, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
@@ -144,16 +145,15 @@ export function SessionBanner({
             <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={styles.panelBody}>
               <View style={styles.panelContent}>
                 <View style={styles.identity}>
-                  <AnimalAvatar accessibilityLabel="Tu avatar" photoUrl={avatarUrl} size={52} variant={resolveMemberAvatar(avatarKey, relationship)} />
-                  <View style={styles.copy}>
-                    <Text numberOfLines={2} style={styles.displayName}>{displayName || 'Mi cuenta'}</Text>
-                    <Text style={styles.caption}>
-                      Sesión protegida en este dispositivo
-                    </Text>
-                  </View>
-                  <ScrollView horizontal style={styles.emailLine} showsHorizontalScrollIndicator={false}>
-                    <Text selectable numberOfLines={1} style={styles.email}>{email}</Text>
-                  </ScrollView>
+                  <AccountIdentity
+                    displayName={displayName}
+                    email={email}
+                    caption="Sesión protegida en este dispositivo"
+                    avatar={
+                      <AnimalAvatar accessibilityLabel="Tu avatar" photoUrl={avatarUrl} size={52}
+                        variant={resolveMemberAvatar(avatarKey, relationship)} />
+                    }
+                  />
                 </View>
                 <Pressable
                   accessibilityHint="Abre la pantalla completa de ajustes"
@@ -295,29 +295,8 @@ const styles = createThemedStyleSheet((colors) => ({
     letterSpacing: 1.8,
   },
   closeButton: { ...modalCloseTarget, backgroundColor: colors.surface },
-  identity: {
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    flexDirection: 'row',
-    gap: spacing.md,
-    padding: spacing.lg,
-  },
-  panelAvatar: {
-    alignItems: 'center',
-    backgroundColor: colors.lavenderSoft,
-    borderRadius: radius.md,
-    height: 52,
-    justifyContent: 'center',
-    width: 52,
-  },
-  panelAvatarText: { color: colors.lavender, fontSize: 20, fontWeight: '900' },
+  identity: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg },
   copy: { flex: 1, minWidth: 0 },
-  displayName: { color: colors.text, fontSize: 16, fontWeight: '800' },
-  emailLine: { width: '100%', flexGrow: 0 },
-  email: { color: colors.textMuted, fontSize: 13, lineHeight: 20 },
-  caption: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
   settingsLink: {
     alignItems: 'center',
     backgroundColor: colors.peach,
