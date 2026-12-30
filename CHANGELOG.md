@@ -7,7 +7,7 @@ versión correspondiente.
 
 ## Unreleased
 
-- Publica ideas, preguntas y comentarios en GitHub Discussions desde el panel de cuenta, con vista previa y confirmación pública.
+- Desde el panel de cuenta puedes consultar GitHub Discussions, revisar y publicar comentarios públicos o escribir en privado a soporte.
 
 - Mantiene la cabecera visible al cargar Relevo, Bebé y Familia, mejora el correo en el panel de cuenta y separa la actividad al cambiar de familia.
 

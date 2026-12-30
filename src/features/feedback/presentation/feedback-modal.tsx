@@ -7,6 +7,9 @@ import { publishFeedback } from '@/features/feedback/infrastructure/publish-feed
 import { ResourceFormModal } from '@/shared/presentation/resource-form';
 import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presentation/theme';
 
+const discussionsUrl = 'https://github.com/alejandrobolano/niduna/discussions';
+const supportEmail = 'soporte@niduna.com';
+
 const errors = {
   invalid: 'Elige una categoría.',
   subject: 'Escribe un título de al menos 3 caracteres.',
@@ -24,8 +27,25 @@ export function FeedbackModal({ onClose }: { onClose: () => void }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [url, setUrl] = useState('');
+  const [linkError, setLinkError] = useState('');
+
+  async function openLink(target: string) {
+    setLinkError('');
+    try {
+      await Linking.openURL(target);
+    } catch {
+      setLinkError(target.startsWith('mailto:')
+        ? `No se pudo abrir tu aplicación de correo. Escribe a ${supportEmail}.`
+        : `No se pudo abrir GitHub. Copia este enlace: ${target}`);
+    }
+  }
+
+  const discussionsLink = (
+    <Text accessibilityRole="link" style={styles.link} onPress={() => void openLink(discussionsUrl)}>GitHub Discussions</Text>
+  );
 
   function review() {
+    setLinkError('');
     const value = prepareFeedback(draft);
     if (typeof value === 'string') return setError(errors[value]);
     setError('');
@@ -34,6 +54,7 @@ export function FeedbackModal({ onClose }: { onClose: () => void }) {
 
   async function send() {
     if (!preview || sending) return;
+    setLinkError('');
     setSending(true);
     setError('');
     try {
@@ -51,14 +72,14 @@ export function FeedbackModal({ onClose }: { onClose: () => void }) {
     <ResourceFormModal visible title={url ? 'Comentario publicado' : preview ? 'Antes de publicar' : 'Enviar comentarios'}
       icon={<MessageSquarePlus color={colors.primaryPressed} size={22} />} onClose={() => { if (!sending) onClose(); }}>
       {url ? (
-        <Pressable accessibilityRole="link" style={styles.button} onPress={() => void Linking.openURL(url)}>
+        <Pressable accessibilityRole="link" style={styles.button} onPress={() => void openLink(url)}>
           <Text style={styles.selectedLabel}>Ver en GitHub Discussions</Text>
         </Pressable>
       ) : preview ? (
         <>
           <Text style={styles.label}>{categories[preview.category]} · {preview.subject}</Text>
           <Text style={styles.copy}>{preview.message}</Text>
-          <Text style={styles.warning}>Cualquier persona podrá leer este texto en GitHub Discussions. No hay revisión previa. Comprueba que no incluya nombres, datos de tu bebé ni información privada.</Text>
+          <Text style={styles.warning}>Cualquier persona podrá leer este texto en {discussionsLink}. No hay revisión previa. Comprueba que no incluya nombres, datos de tu bebé ni información privada.</Text>
           <Pressable accessibilityRole="button" disabled={sending} style={styles.button} onPress={() => void send()}>
             <Text style={styles.selectedLabel}>{sending ? 'Publicando…' : 'Publicar en GitHub'}</Text>
           </Pressable>
@@ -68,7 +89,11 @@ export function FeedbackModal({ onClose }: { onClose: () => void }) {
         </>
       ) : (
         <>
-          <Text style={styles.copy}>Tu mensaje será público en GitHub Discussions. No enviaremos tu perfil ni tu correo.</Text>
+          <Text style={styles.copy}>Tu mensaje será público en {discussionsLink}. No enviaremos tu perfil ni tu correo a GitHub.</Text>
+          <Text style={styles.copy}>
+            ¿Necesitas ayuda personalizada? Escríbenos en privado a{' '}
+            <Text accessibilityRole="link" style={styles.link} onPress={() => void openLink(`mailto:${supportEmail}`)}>{supportEmail}</Text>.
+          </Text>
           <View style={styles.options}>
             {(['ideas', 'q-a', 'general'] as const).map(category => (
               <Pressable key={category} accessibilityRole="radio" accessibilityState={{ checked: draft.category === category }}
@@ -90,12 +115,14 @@ export function FeedbackModal({ onClose }: { onClose: () => void }) {
         </>
       )}
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+      {linkError ? <Text selectable accessibilityRole="alert" style={styles.error}>{linkError}</Text> : null}
     </ResourceFormModal>
   );
 }
 
 const styles = createThemedStyleSheet(theme => ({
   copy: { color: theme.textMuted, fontSize: 15, lineHeight: 22 },
+  link: { color: theme.primaryPressed, fontWeight: '700', textDecorationLine: 'underline' },
   warning: { color: theme.text, backgroundColor: theme.surfaceMuted, padding: spacing.lg, borderRadius: radius.md, lineHeight: 22 },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   option: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', minHeight: 48,
