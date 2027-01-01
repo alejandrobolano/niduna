@@ -114,6 +114,20 @@ versión correspondiente.
 * abre los accesos del widget en el bebé correcto y evita cargas duplicadas en Relevo
 * distribuye las tres tarjetas del widget de forma homogénea en todo el ancho disponible
 
+## [2.1.0](https://github.com/alejandrobolano/niduna/compare/niduna-v2.0.0...niduna-v2.1.0) (2027-01-01)
+
+
+### Nuevas funciones
+
+* add annual baby stories, custom summaries and responsive history exports ([be28a02](https://github.com/alejandrobolano/niduna/commit/be28a02f0d1d084610fbccab343a7e05ad4fa039))
+* Niduna Wrapped, custom summaries and faster PDF preparation ([e435bd2](https://github.com/alejandrobolano/niduna/commit/e435bd2455e64864d83c2b1d498f4b2c9a22a4dc))
+* support annual care summaries and compact mobile controls ([421d264](https://github.com/alejandrobolano/niduna/commit/421d264f37a3ba717f898022a467086aa6a7166d))
+
+
+### Mantenimiento
+
+* share the date picker and align custom range controls ([7b6cb8d](https://github.com/alejandrobolano/niduna/commit/7b6cb8d5ec94a3901dd7c09de84957ffcd60ca58))
+
 ## [2.0.0](https://github.com/alejandrobolano/niduna/compare/niduna-v1.21.0...niduna-v2.0.0) (2026-12-30)
 
 
