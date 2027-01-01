@@ -41,7 +41,7 @@ import {
 } from '@/features/baby-expenses/domain/baby-expense';
 import { exportBabyExpenseFile } from '@/features/baby-expenses/infrastructure/baby-expense-file';
 import { useExpenseCurrencyPreference } from '@/features/baby-expenses/presentation/expense-currency-preference-provider';
-import { DatePickerField } from '@/features/baby-profile/presentation/date-picker-field';
+import { DatePickerField } from '@/shared/presentation/date-picker-field';
 import { ProfileField } from '@/features/baby-profile/presentation/profile-field';
 import { SelectField, type SelectOption } from '@/features/baby-profile/presentation/select-field';
 import type { FamilyRole } from '@/features/family/domain/family';

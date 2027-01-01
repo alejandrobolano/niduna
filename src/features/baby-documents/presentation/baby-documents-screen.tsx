@@ -8,7 +8,7 @@ import { BabyDocumentError, type BabyDocumentMetadata, type BabyDocumentReposito
 import type { BabyDocument, BabyDocumentCategory } from '@/features/baby-documents/domain/baby-document';
 import { openBabyDocument, saveBabyDocument } from '@/features/baby-documents/infrastructure/baby-document-file';
 import { pickBabyDocument } from '@/features/baby-documents/infrastructure/baby-document-picker';
-import { DatePickerField } from '@/features/baby-profile/presentation/date-picker-field';
+import { DatePickerField } from '@/shared/presentation/date-picker-field';
 import { ProfileField } from '@/features/baby-profile/presentation/profile-field';
 import { SelectField, type SelectOption } from '@/features/baby-profile/presentation/select-field';
 import type { FamilyRole } from '@/features/family/domain/family';

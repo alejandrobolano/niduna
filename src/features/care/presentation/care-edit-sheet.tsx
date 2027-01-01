@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native';
 
-import { DatePickerField } from '@/features/baby-profile/presentation/date-picker-field';
+import { DatePickerField } from '@/shared/presentation/date-picker-field';
 import { ProfileField } from '@/features/baby-profile/presentation/profile-field';
 import {
   SelectField,

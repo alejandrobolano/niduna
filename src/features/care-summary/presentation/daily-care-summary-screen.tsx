@@ -13,7 +13,7 @@ import {
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { DatePickerField } from '@/features/baby-profile/presentation/date-picker-field';
+import { DatePickerField } from '@/shared/presentation/date-picker-field';
 import { dateToIso } from '@/shared/presentation/date';
 
 import type { CareSummaryRepository } from '@/features/care-summary/application/care-summary-repository';
@@ -119,7 +119,9 @@ export function DailyCareSummaryScreen({
   topContent,
 }: DailyCareSummaryScreenProps) {
   const { unit: feedingVolumeUnit } = useFeedingVolumePreference();
-  const { fontScale } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
+  const wrapPeriods = width < 400 * Math.max(1, fontScale);
+  const dateFieldLayout = { flexGrow: 1, flexShrink: 1, flexBasis: 288 * Math.max(1, fontScale) };
   const [period, setPeriod] = useState<CareSummaryPeriod>('24h');
   const [from, setFrom] = useState(() => dateToIso(new Date(createCareSummaryRange('7d').startAt)));
   const [to, setTo] = useState(() => dateToIso(new Date()));
@@ -248,7 +250,7 @@ export function DailyCareSummaryScreen({
                   { label: '24 h', value: '24h' },
                   { label: '7 días', value: '7d' },
                   { label: '30 días', value: '30d' },
-                  { label: 'Fechas', value: 'custom' },
+                  { label: 'Personalizado', value: 'custom' },
                 ] satisfies { label: string; value: CareSummaryPeriod }[]).map((option) => {
                   const selected = option.value === period;
                   return (
@@ -259,6 +261,7 @@ export function DailyCareSummaryScreen({
                       onPress={() => changePeriod(option.value)}
                       style={({ pressed }) => [
                         styles.periodButton,
+                        wrapPeriods && styles.periodButtonWrapped,
                         selected && styles.periodButtonSelected,
                         pressed && styles.pressed,
                       ]}
@@ -273,12 +276,12 @@ export function DailyCareSummaryScreen({
 
               {period === 'custom' ? (
                 <View style={styles.dates}>
-                  <View style={{ flexGrow: 1, flexBasis: 132 * fontScale }}>
-                    <DatePickerField compact label="Desde" maximumDate={dateToIso(new Date())}
+                  <View style={dateFieldLayout}>
+                    <DatePickerField label="Desde" maximumDate={dateToIso(new Date())}
                       value={from} onChange={(value) => changePeriod('custom', value, to)} />
                   </View>
-                  <View style={{ flexGrow: 1, flexBasis: 132 * fontScale }}>
-                    <DatePickerField compact label="Hasta" maximumDate={dateToIso(new Date())}
+                  <View style={dateFieldLayout}>
+                    <DatePickerField label="Hasta" maximumDate={dateToIso(new Date())}
                       value={to} onChange={(value) => changePeriod('custom', from, value)} />
                   </View>
                 </View>
@@ -534,6 +537,7 @@ const styles = createThemedStyleSheet((colors) => ({
   },
   dates: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   periodButton: { alignItems: 'center', borderRadius: radius.pill, flexGrow: 1, justifyContent: 'center', minHeight: 44, paddingHorizontal: spacing.xs },
+  periodButtonWrapped: { flexBasis: '50%' },
   periodButtonSelected: { backgroundColor: colors.primary },
   periodLabel: { color: colors.textMuted, fontSize: 13, fontWeight: '900' },
   periodLabelSelected: { color: colors.onAccent },

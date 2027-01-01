@@ -15,7 +15,6 @@ import { colors, createThemedStyleSheet, modalCloseTarget, radius, spacing } fro
 const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'] as const;
 
 interface DatePickerFieldProps {
-  compact?: boolean;
   disabled?: boolean;
   error?: string;
   label: string;
@@ -25,7 +24,6 @@ interface DatePickerFieldProps {
 }
 
 export function DatePickerField({
-  compact = false,
   disabled = false,
   error,
   label,
@@ -66,21 +64,20 @@ export function DatePickerField({
         }}
         style={({ pressed }) => [
           styles.trigger,
-          compact && styles.compactTrigger,
           error && styles.triggerError,
           disabled && styles.triggerDisabled,
           pressed && !disabled && styles.triggerPressed,
         ]}
       >
-        {!compact && <View style={styles.calendarIcon}>
+        <View style={styles.calendarIcon}>
           <Text style={styles.calendarIconTop}>••</Text>
           <Text style={styles.calendarIconDay}>{isoToDate(value)?.getDate() ?? '–'}</Text>
-        </View>}
+        </View>
         <View style={styles.triggerCopy}>
-          <Text style={[styles.value, compact && styles.compactValue, !value && styles.placeholder]}>
-            {compact && value ? value.split('-').reverse().join('/') : formatDate(value) || 'Seleccionar fecha'}
+          <Text style={[styles.value, !value && styles.placeholder]}>
+            {formatDate(value) || 'Seleccionar fecha'}
           </Text>
-          {!compact && <Text style={styles.triggerHint}>Toca para abrir el calendario</Text>}
+          <Text style={styles.triggerHint}>Toca para abrir el calendario</Text>
         </View>
         <ChevronDown color={colors.primaryPressed} size={20} />
       </Pressable>
@@ -217,8 +214,6 @@ const styles = createThemedStyleSheet((colors) => ({
     minHeight: 68,
     paddingHorizontal: spacing.md,
   },
-  compactTrigger: { gap: spacing.xs, minHeight: 48, paddingHorizontal: spacing.sm },
-  compactValue: { fontSize: 14, fontVariant: ['tabular-nums'] },
   triggerError: { borderColor: colors.error },
   triggerDisabled: { opacity: 0.65 },
   triggerPressed: { backgroundColor: colors.aquaSoft, transform: [{ scale: 0.995 }] },

@@ -7,7 +7,7 @@ versión correspondiente.
 
 ## Unreleased
 
-- En móvil, el botón «Registrar» queda a la derecha y el selector «Fechas» de Resumen muestra el intervalo en formato corto.
+- En móvil, el botón «Registrar» queda a la derecha y las fechas de Resumen se apilan para que se lean completas.
 
 - En Historias puedes recorrer el año de cada bebé con los cuidados registrados por su familia. Toca el logo de Niduna para volver a Relevo.
 
