@@ -27,7 +27,7 @@ export interface DailyCareSummary {
 }
 
 export interface DailyCareSummaryRange {
-  bucketMinutes: 240 | 1440;
+  bucketMinutes: 240 | 1440 | 10080 | 40320;
   endAt: string;
   startAt: string;
 }
@@ -41,8 +41,12 @@ export function createCustomSummaryRange(from: string, to: string, now = new Dat
   end.setDate(end.getDate() + 1);
   const endTime = Math.min(end.getTime(), now.getTime());
   const duration = endTime - start.getTime();
-  if (duration <= 0 || duration > 31 * 86400000) return undefined;
-  return { startAt: start.toISOString(), endAt: new Date(endTime).toISOString(), bucketMinutes: 1440 };
+  const anniversary = new Date(start);
+  anniversary.setFullYear(start.getFullYear() + 1);
+  if (duration <= 0 || end > anniversary) return undefined;
+  const days = duration / 86400000;
+  const bucketMinutes = days <= 31 ? 1440 : days <= 140 ? 10080 : 40320;
+  return { startAt: start.toISOString(), endAt: new Date(endTime).toISOString(), bucketMinutes };
 }
 
 export interface CareTrendPoint {

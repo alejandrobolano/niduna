@@ -7,9 +7,11 @@ versión correspondiente.
 
 ## Unreleased
 
+- En móvil, el botón «Registrar» queda a la derecha y el selector «Fechas» de Resumen muestra el intervalo en formato corto.
+
 - En Historias puedes recorrer el año de cada bebé con los cuidados registrados por su familia. Toca el logo de Niduna para volver a Relevo.
 
-- En Resumen puedes elegir fechas de inicio y fin para consultar hasta 31 días. El PDF personalizado prepara los historiales grandes por lotes.
+- En Resumen puedes consultar hasta un año entre dos fechas. El PDF personalizado prepara los historiales grandes por lotes.
 
 - En Relevo, «Registrar cuidado» vuelve a estar a mano cuando las acciones rápidas quedan fuera de la vista.
 

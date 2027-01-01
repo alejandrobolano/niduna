@@ -24,7 +24,12 @@ describe('custom summary range', () => {
   it('rejects reversed, future and oversized intervals', () => {
     expect(createCustomSummaryRange('2027-01-05', '2027-01-04', now)).toBeUndefined();
     expect(createCustomSummaryRange('2027-01-05', '2027-02-01', now)).toBeUndefined();
-    expect(createCustomSummaryRange('2026-12-01', '2027-01-31', now)).toBeUndefined();
+    expect(createCustomSummaryRange('2026-01-31', '2027-01-31', now)).toBeUndefined();
+  });
+  it('groups longer intervals and includes leap day', () => {
+    expect(createCustomSummaryRange('2026-12-01', '2027-01-31', now)?.bucketMinutes).toBe(10080);
+    expect(createCustomSummaryRange('2024-01-01', '2024-12-31', now)?.bucketMinutes).toBe(40320);
+    expect(createCustomSummaryRange('2024-01-01', '2025-01-01', now)).toBeUndefined();
   });
 });
 

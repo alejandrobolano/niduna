@@ -283,6 +283,7 @@ export function createCareSummaryReportHtml({
         <section class="section">
           <h2>Ritmo de cuidados</h2>
           <p class="section-copy">${escapeReportHtml(summarizeCareTrend(report.summary, period))}</p>
+          ${range.bucketMinutes > 1440 ? `<small>Bloques de hasta ${range.bucketMinutes / 1440} días</small>` : ''}
           <div class="trend-grid">
             ${renderTrendChart(report.trend, 'feeding', 'Tomas', '#FF8F86', period)}
             ${renderTrendChart(report.trend, 'diaper', 'Pañales', '#F1CF61', period)}

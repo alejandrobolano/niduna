@@ -6,6 +6,7 @@ import type {
   CareSummaryPeriod,
   CareTrendPoint,
   DailyCareSummary,
+  DailyCareSummaryRange,
 } from '@/features/care-summary/domain/daily-care-summary';
 import {
   formatSummaryDuration,
@@ -16,6 +17,7 @@ import { colors, createThemedStyleSheet, radius, spacing } from '@/shared/presen
 type CareMetric = 'feeding' | 'diaper' | 'sleep';
 
 interface CareTrendChartProps {
+  range?: DailyCareSummaryRange;
   period: CareSummaryPeriod;
   points: CareTrendPoint[];
   summary: DailyCareSummary;
@@ -51,8 +53,10 @@ function getMetricDescription(metric: CareMetric, total: number): string {
 function getBucketDescription(
   metric: CareMetric,
   period: CareSummaryPeriod,
+  minutes = 1440,
 ): string {
-  const unit = period === '24h' ? 'cada bloque de 4 horas' : 'cada día';
+  const unit = minutes > 1440 ? `cada bloque de hasta ${minutes / 1440} días`
+    : period === '24h' ? 'cada bloque de 4 horas' : 'cada día';
 
   if (metric === 'feeding') return `Cada barra muestra las tomas de ${unit}.`;
   if (metric === 'diaper') return `Cada barra muestra los cambios de ${unit}.`;
@@ -84,8 +88,13 @@ function getBucketEnd(date: Date, period: CareSummaryPeriod): Date {
 function formatBucketInterval(
   startedAt: string,
   period: CareSummaryPeriod,
+  range?: DailyCareSummaryRange,
 ): string {
   const start = new Date(startedAt);
+  if (range && range.bucketMinutes > 1440) {
+    const end = Math.min(Date.parse(range.endAt), start.getTime() + range.bucketMinutes * 60000);
+    return `${formatBucketLabel(start, period)} – ${formatBucketLabel(new Date(end - 1), period)}`;
+  }
 
   if (period !== '24h') return formatBucketLabel(start, period);
 
@@ -109,7 +118,7 @@ function formatBarValue(value: number, metric: CareMetric): string {
   return `${Math.round(value)}m`;
 }
 
-export function CareTrendChart({ period, points, summary }: CareTrendChartProps) {
+export function CareTrendChart({ period, points, summary, range }: CareTrendChartProps) {
   const { width } = useWindowDimensions();
   const [metric, setMetric] = useState<CareMetric>('feeding');
   const [selectedPointStart, setSelectedPointStart] = useState<string>();
@@ -130,7 +139,7 @@ export function CareTrendChart({ period, points, summary }: CareTrendChartProps)
     metric,
     getSummaryValue(summary, metric),
   );
-  const bucketDescription = getBucketDescription(metric, period);
+  const bucketDescription = getBucketDescription(metric, period, range?.bucketMinutes);
   const accessibilitySummary = `${metricDescription}. ${bucketDescription} ${summarizeCareTrend(summary, period)}`;
   const selectedPoint = points.find(
     (point) => point.startedAt === selectedPointStart,
@@ -293,7 +302,7 @@ export function CareTrendChart({ period, points, summary }: CareTrendChartProps)
       {selectedPoint ? (
         <View accessibilityLiveRegion="polite" style={styles.selection}>
           <Text style={styles.selectionLabel}>
-            {formatBucketInterval(selectedPoint.startedAt, period)}
+            {formatBucketInterval(selectedPoint.startedAt, period, range)}
           </Text>
           <Text style={styles.selectionValue}>
             {getMetricDescription(metric, getValue(selectedPoint, metric))}

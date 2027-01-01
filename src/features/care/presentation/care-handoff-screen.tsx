@@ -884,6 +884,7 @@ export function CareHandoffScreen({
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [action, setAction] = useState<CareAction | undefined>(initialAction);
   const [editingEvent, setEditingEvent] = useState<CareEvent>();
+  const { width: screenWidth } = useWindowDimensions();
   const [isQuickActionPickerOpen, setIsQuickActionPickerOpen] = useState(false);
   const [showQuickActionAccess, setShowQuickActionAccess] = useState(true);
   const [quickActionsTarget, setQuickActionsTarget] = useState<ComponentRef<typeof View> | null>(null);
@@ -1169,12 +1170,12 @@ export function CareHandoffScreen({
           onPress={() => setIsQuickActionPickerOpen(true)}
           style={({ pressed }) => [
             styles.floatingQuickAction,
-            { bottom: floatingActionBottomOffset },
+            { bottom: floatingActionBottomOffset, right: Math.max(spacing.lg, (screenWidth - 920) / 2) },
             pressed && styles.floatingQuickActionPressed,
           ]}
         >
           <Plus color={colors.onAccent} size={20} />
-          <Text style={styles.floatingQuickActionText}>Registrar cuidado</Text>
+          <Text style={styles.floatingQuickActionText}>Registrar</Text>
         </Pressable>
       ) : null}
       <QuickActionPicker
@@ -1341,23 +1342,21 @@ const styles = createThemedStyleSheet((colors) => ({
   actionLabel: { color: colors.text, flex: 1, fontSize: 14, fontWeight: '800' },
   floatingQuickAction: {
     alignItems: 'center',
-    alignSelf: 'center',
     backgroundColor: colors.primary,
     borderRadius: radius.pill,
-    bottom: spacing.xl,
-    elevation: 8,
+    elevation: 4,
     flexDirection: 'row',
     gap: spacing.sm,
     justifyContent: 'center',
-    minHeight: 50,
-    paddingHorizontal: spacing.xl,
+    minHeight: 56,
+    paddingHorizontal: spacing.lg,
     position: 'absolute',
     maxWidth: '92%',
     paddingVertical: spacing.sm,
     shadowColor: colors.text,
-    shadowOffset: { height: 6, width: 0 },
-    shadowOpacity: 0.2,
-    shadowRadius: 14,
+    shadowOffset: { height: 4, width: 0 },
+    shadowOpacity: 0.15,
+    shadowRadius: 9,
     zIndex: 3,
   },
   floatingQuickActionPressed: {

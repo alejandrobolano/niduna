@@ -11,7 +11,7 @@ import {
   TrendingUp,
 } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DatePickerField } from '@/features/baby-profile/presentation/date-picker-field';
 import { dateToIso } from '@/shared/presentation/date';
@@ -119,6 +119,7 @@ export function DailyCareSummaryScreen({
   topContent,
 }: DailyCareSummaryScreenProps) {
   const { unit: feedingVolumeUnit } = useFeedingVolumePreference();
+  const { fontScale } = useWindowDimensions();
   const [period, setPeriod] = useState<CareSummaryPeriod>('24h');
   const [from, setFrom] = useState(() => dateToIso(new Date(createCareSummaryRange('7d').startAt)));
   const [to, setTo] = useState(() => dateToIso(new Date()));
@@ -163,7 +164,7 @@ export function DailyCareSummaryScreen({
   function changePeriod(next: CareSummaryPeriod, start = from, end = to) {
     if (period === next && start === from && end === to) return;
     const valid = next !== 'custom' || Boolean(createCustomSummaryRange(start, end));
-    setError(valid ? undefined : 'Elige un intervalo de hasta 31 días, con la fecha inicial antes o igual a la final.');
+    setError(valid ? undefined : 'Elige un intervalo de hasta un año, con la fecha inicial antes o igual a la final.');
     setIsLoading(valid);
     setReport(undefined);
     setReportRange(undefined);
@@ -247,7 +248,7 @@ export function DailyCareSummaryScreen({
                   { label: '24 h', value: '24h' },
                   { label: '7 días', value: '7d' },
                   { label: '30 días', value: '30d' },
-                  { label: 'Personalizado', value: 'custom' },
+                  { label: 'Fechas', value: 'custom' },
                 ] satisfies { label: string; value: CareSummaryPeriod }[]).map((option) => {
                   const selected = option.value === period;
                   return (
@@ -272,12 +273,12 @@ export function DailyCareSummaryScreen({
 
               {period === 'custom' ? (
                 <View style={styles.dates}>
-                  <View style={styles.dateField}>
-                    <DatePickerField label="Desde" maximumDate={dateToIso(new Date())}
+                  <View style={{ flexGrow: 1, flexBasis: 132 * fontScale }}>
+                    <DatePickerField compact label="Desde" maximumDate={dateToIso(new Date())}
                       value={from} onChange={(value) => changePeriod('custom', value, to)} />
                   </View>
-                  <View style={styles.dateField}>
-                    <DatePickerField label="Hasta" maximumDate={dateToIso(new Date())}
+                  <View style={{ flexGrow: 1, flexBasis: 132 * fontScale }}>
+                    <DatePickerField compact label="Hasta" maximumDate={dateToIso(new Date())}
                       value={to} onChange={(value) => changePeriod('custom', from, value)} />
                   </View>
                 </View>
@@ -286,7 +287,7 @@ export function DailyCareSummaryScreen({
                 <View style={styles.sectionCopy}>
                   <Text style={styles.sectionTitle}>Cuidados registrados</Text>
                   <Text style={styles.sectionSubtitle}>
-                    {period === 'custom' ? 'Hasta 31 días, ambas fechas incluidas.' : `Datos de ${periodLabel}`}
+                    {period === 'custom' ? 'Hasta un año, ambas fechas incluidas.' : `Datos de ${periodLabel}`}
                   </Text>
                 </View>
                 <View style={styles.sectionActions}>
@@ -410,6 +411,7 @@ export function DailyCareSummaryScreen({
                       </View>
                     </View>
                     <CareTrendChart
+                      range={reportRange}
                       period={period}
                       points={report.trend}
                       summary={summary}
@@ -531,8 +533,7 @@ const styles = createThemedStyleSheet((colors) => ({
     paddingBottom: appScreenContentBottomPadding,
   },
   dates: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  dateField: { flexGrow: 1, flexBasis: 175 },
-  periodButton: { alignItems: 'center', borderRadius: radius.pill, flexGrow: 1, flexBasis: '45%', justifyContent: 'center', minHeight: 44, paddingHorizontal: spacing.sm },
+  periodButton: { alignItems: 'center', borderRadius: radius.pill, flexGrow: 1, justifyContent: 'center', minHeight: 44, paddingHorizontal: spacing.xs },
   periodButtonSelected: { backgroundColor: colors.primary },
   periodLabel: { color: colors.textMuted, fontSize: 13, fontWeight: '900' },
   periodLabelSelected: { color: colors.onAccent },
