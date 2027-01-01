@@ -3,6 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { shouldShowQuickActionAccess } from './quick-action-visibility';
 
 describe('shouldShowQuickActionAccess', () => {
+  it('updates access when stories expand and collapse without scrolling', () => {
+    const viewport = { bottomInset: 24, height: 640, scrollOffset: 0, topInset: 8 };
+    const visible = { height: 120, y: 496 };
+    expect(shouldShowQuickActionAccess(visible, viewport)).toBe(false);
+    expect(shouldShowQuickActionAccess({ ...visible, y: 512 }, viewport)).toBe(true);
+    expect(shouldShowQuickActionAccess(visible, viewport)).toBe(false);
+  });
+
   it('keeps the floating access hidden while quick actions are visible', () => {
     expect(
       shouldShowQuickActionAccess(

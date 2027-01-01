@@ -39,8 +39,21 @@ const events: CareEvent[] = [
 ];
 
 describe('createCareReportHtml', () => {
-  it('creates an A4 report with selected columns and escaped family data', () => {
-    const html = createCareReportHtml({
+  it('keeps every row in a large report and yields between batches', async () => {
+    const tick = vi.fn();
+    const task = createCareReportHtml({
+      babyName: 'Test', columns: ['date', 'detail'], contacts: [],
+      events: Array.from({ length: 2501 }, (_, index) => events[index % 2]),
+      familyName: 'Test', filterLabel: 'Test',
+    });
+    setTimeout(tick, 0);
+    const html = await task;
+    expect(tick).toHaveBeenCalledOnce();
+    expect(html.match(/<td class="date">/g)).toHaveLength(2501);
+  });
+
+  it('creates an A4 report with selected columns and escaped family data', async () => {
+    const html = await createCareReportHtml({
       babyName: 'Steffi <3',
       columns: ['date', 'detail'],
       contacts: [],

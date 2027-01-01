@@ -1,3 +1,4 @@
+import { activeStories } from '../src/features/family-stories/domain/story-campaign.ts';
 import { prepareFeedback } from '../src/features/feedback/domain/feedback.ts';
 import { getFeedbackToken } from './github-app.mjs';
 
@@ -69,6 +70,14 @@ async function createDiscussion(draft, token) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/api/stories') {
+      if (request.method !== 'GET') return reply(405);
+      try {
+        return reply(200, activeStories(JSON.parse(env.NIDUNA_STORIES ?? '[]'), Date.now()));
+      } catch {
+        return reply(200, []);
+      }
+    }
     if (url.pathname !== '/api/feedback') return env.ASSETS.fetch(request);
     const origin = request.headers.get('Origin');
     if (origin && origin !== url.origin) return reply(403);

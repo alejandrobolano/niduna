@@ -127,7 +127,7 @@ async function exportCareHistory(
 async function exportCareReport(input: CareReportInput): Promise<void> {
   await exportCareReportFile({
     fileName: createCareReportFileName(input.babyName),
-    html: createCareReportHtml(input),
+    html: await createCareReportHtml(input),
   });
 }
 
@@ -649,8 +649,10 @@ function AuthenticatedApp({
           context.activeBaby ? (
             <FamilyStoriesStrip
               babyId={context.activeBaby.id}
+              babyName={context.activeBaby.name}
+              familyName={activeFamily.name}
               canPublish={canRecordCare}
-              key={context.activeBaby.id}
+              key={`${user.id}:${activeFamily.id}:${context.activeBaby.id}`}
               repository={supabaseFamilyStoryRepository}
               userId={user.id}
             />

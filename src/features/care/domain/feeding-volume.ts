@@ -2,17 +2,19 @@ export type FeedingVolumeUnit = 'ml' | 'us_oz';
 
 const MILLILITERS_PER_US_FLUID_OUNCE = 29.5735295625;
 const MAX_MILLILITERS = 2000;
+const milliliterFormat = new Intl.NumberFormat('es-ES');
+const ounceFormat = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 });
 
 export function formatFeedingVolume(
   milliliters: number,
   unit: FeedingVolumeUnit,
 ): string {
   if (unit === 'ml') {
-    return `${new Intl.NumberFormat('es-ES').format(milliliters)} ml`;
+    return `${milliliterFormat.format(milliliters)} ml`;
   }
 
   const ounces = milliliters / MILLILITERS_PER_US_FLUID_OUNCE;
-  return `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(ounces)} oz`;
+  return `${ounceFormat.format(ounces)} oz`;
 }
 
 export function formatFeedingVolumeInput(

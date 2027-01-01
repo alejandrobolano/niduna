@@ -52,7 +52,7 @@ import type { BabyAvatarRepository } from '@/features/avatars/application/baby-a
 import { babyAvatarVariants, resolveBabyAvatar, type BabyAvatarVariant } from '@/features/avatars/domain/avatar';
 import { AnimalAvatar } from '@/features/avatars/presentation/animal-avatar';
 import { AvatarPickerModal } from '@/features/avatars/presentation/avatar-picker-modal';
-import { DatePickerField } from '@/features/baby-profile/presentation/date-picker-field';
+import { DatePickerField } from '@/shared/presentation/date-picker-field';
 import { ProfileField } from '@/features/baby-profile/presentation/profile-field';
 import { SegmentedControl } from '@/features/baby-profile/presentation/segmented-control';
 import {

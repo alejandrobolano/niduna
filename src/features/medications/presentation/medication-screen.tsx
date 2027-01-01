@@ -29,7 +29,7 @@ import {
   type MedicationAdministration,
 } from '@/features/medications/domain/baby-medication';
 import { exportMedicationFile } from '@/features/medications/infrastructure/medication-file';
-import { DatePickerField } from '@/features/baby-profile/presentation/date-picker-field';
+import { DatePickerField } from '@/shared/presentation/date-picker-field';
 import { ProfileField } from '@/features/baby-profile/presentation/profile-field';
 import { SelectField, type SelectOption } from '@/features/baby-profile/presentation/select-field';
 import { TimePickerField } from '@/features/care/presentation/time-picker-field';

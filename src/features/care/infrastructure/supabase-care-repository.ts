@@ -6,7 +6,7 @@ import {
     type CareRepository,
 } from '@/features/care/application/care-repository';
 import { selectRecentFeedingAmounts } from '@/features/care/application/recent-feeding-amounts';
-import type { CareEvent, CareTimelineItem } from '@/features/care/domain/care-event';
+import type { CareTimelineItem } from '@/features/care/domain/care-event';
 import { isCareEntryTimeAllowed } from '@/features/care/domain/care-entry-time';
 import {
     mapBabyNote,
@@ -264,20 +264,15 @@ export const supabaseCareRepository: CareRepository = {
   },
 
   async loadHistoryForExport(query) {
-    const events: CareEvent[] = [];
-    let page = 1;
-    let totalPages = 1;
-
-    do {
-      const result = await loadHistoryPage({
-        ...query,
-        page,
-        pageSize: 100,
-      });
-      events.push(...result.events);
-      totalPages = result.totalPages;
-      page += 1;
-    } while (page <= totalPages);
+    const loadPage = (page: number) => loadHistoryPage({ ...query, page, pageSize: 100 });
+    const first = await loadPage(1);
+    const events = [...first.events];
+    const concurrency = 3;
+    for (let page = 2; page <= first.totalPages; page += concurrency) {
+      const length = Math.min(concurrency, first.totalPages - page + 1);
+      const batch = await Promise.all(Array.from({ length }, (_, i) => loadPage(page + i)));
+      for (const result of batch) events.push(...result.events);
+    }
 
     return events;
   },

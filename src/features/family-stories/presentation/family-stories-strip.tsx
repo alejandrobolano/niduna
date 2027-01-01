@@ -1,3 +1,4 @@
+import { NidunaStories } from './niduna-stories';
 import { Image } from 'expo-image';
 import { useEventListener } from 'expo';
 import { type VideoPlayer, useVideoPlayer, VideoView } from 'expo-video';
@@ -40,6 +41,8 @@ function setVideoMuted(player: VideoPlayer, muted: boolean): void {
 
 interface FamilyStoriesStripProps {
   babyId: string;
+  babyName: string;
+  familyName: string;
   canPublish: boolean;
   repository: FamilyStoryRepository;
   userId: string;
@@ -407,6 +410,8 @@ function StoryViewer({
 
 export function FamilyStoriesStrip({
   babyId,
+  babyName,
+  familyName,
   canPublish,
   repository,
   userId,
@@ -571,6 +576,7 @@ export function FamilyStoriesStrip({
             <Text numberOfLines={1} style={styles.bubbleLabel}>{isUploading ? 'Publicando…' : 'Tu historia'}</Text>
           </Pressable>
         ) : null}
+        <NidunaStories babyId={babyId} babyName={babyName} familyName={familyName} />
         {isLoading && !groups.length ? (
           <View accessible accessibilityLabel="Cargando historias" accessibilityRole="progressbar"
             accessibilityState={{ busy: true }} style={styles.loadingRow}>
@@ -594,7 +600,7 @@ export function FamilyStoriesStrip({
         ))}
       </ScrollView>
       {!isLoading && !groups.length && !canPublish && !error ? (
-        <Text style={styles.bubbleLabel}>Hoy todavía no hay historias.</Text>
+        <Text style={styles.bubbleLabel}>Hoy todavía no hay historias familiares.</Text>
       ) : null}
       {error ? (
         <View style={styles.errorRow}>
