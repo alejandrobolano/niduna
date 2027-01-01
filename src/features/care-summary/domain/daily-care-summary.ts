@@ -32,7 +32,18 @@ export interface DailyCareSummaryRange {
   startAt: string;
 }
 
-export type CareSummaryPeriod = '24h' | '7d' | '30d';
+export type CareSummaryPeriod = '24h' | '7d' | '30d' | 'custom';
+
+export function createCustomSummaryRange(from: string, to: string, now = new Date()): DailyCareSummaryRange | undefined {
+  const start = new Date(from + 'T00:00:00');
+  const end = new Date(to + 'T00:00:00');
+  if (!(start <= end && end <= now)) return undefined;
+  end.setDate(end.getDate() + 1);
+  const endTime = Math.min(end.getTime(), now.getTime());
+  const duration = endTime - start.getTime();
+  if (duration <= 0 || duration > 31 * 86400000) return undefined;
+  return { startAt: start.toISOString(), endAt: new Date(endTime).toISOString(), bucketMinutes: 1440 };
+}
 
 export interface CareTrendPoint {
   diaperCount: number;
@@ -87,7 +98,7 @@ export interface CareSummaryComparison {
 }
 
 export function createCareSummaryRange(
-  period: CareSummaryPeriod,
+  period: Exclude<CareSummaryPeriod, 'custom'>,
   now = new Date(),
 ): DailyCareSummaryRange {
   const end = new Date(now);
@@ -181,6 +192,7 @@ export function compareCareSummaries(
 }
 
 export function getCareSummaryPeriodLabel(period: CareSummaryPeriod): string {
+  if (period === 'custom') return 'el periodo seleccionado';
   if (period === '24h') return 'las últimas 24 horas';
   if (period === '7d') return 'los últimos 7 días';
   return 'los últimos 30 días';

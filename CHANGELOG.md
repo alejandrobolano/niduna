@@ -7,6 +7,12 @@ versión correspondiente.
 
 ## Unreleased
 
+- En Historias puedes recorrer el año de cada bebé con los cuidados registrados por su familia. Toca el logo de Niduna para volver a Relevo.
+
+- En Resumen puedes elegir fechas de inicio y fin para consultar hasta 31 días. El PDF personalizado prepara los historiales grandes por lotes.
+
+- En Relevo, «Registrar cuidado» vuelve a estar a mano cuando las acciones rápidas quedan fuera de la vista.
+
 - En Ajustes, las cinco monedas se muestran en una sola fila y la selección se distingue mejor en ambos temas.
 
 - Ajustes actualiza los colores al cambiar de tema. En Ajustes y en el panel de cuenta puedes tocar el correo o pasar el cursor sobre él para verlo completo.

@@ -1,14 +1,32 @@
+import { loadYearRecap } from '../src/features/family-stories/application/year-recap';
+import { activeStories } from '../src/features/family-stories/domain/story-campaign';
 import { describe, expect, it } from 'vitest';
 
 import {
   compareCareSummaries,
   createCareSummaryRange,
+  createCustomSummaryRange,
   createPreviousCareSummaryRange,
   formatSummaryDuration,
   summarizeCareTrend,
   summarizeMeasurementEvolution,
 } from '../src/features/care-summary/domain/daily-care-summary';
 import { createCareSummaryObservations } from '../src/features/care-summary/application/care-summary-observations';
+
+describe('custom summary range', () => {
+  const now = new Date(2027, 0, 31, 14);
+  it('includes the last local day and stops at now for today', () => {
+    expect(createCustomSummaryRange('2027-01-05', '2027-01-05', now)).toEqual({
+      bucketMinutes: 1440, startAt: new Date(2027, 0, 5).toISOString(), endAt: new Date(2027, 0, 6).toISOString(),
+    });
+    expect(createCustomSummaryRange('2027-01-01', '2027-01-31', now)?.endAt).toBe(now.toISOString());
+  });
+  it('rejects reversed, future and oversized intervals', () => {
+    expect(createCustomSummaryRange('2027-01-05', '2027-01-04', now)).toBeUndefined();
+    expect(createCustomSummaryRange('2027-01-05', '2027-02-01', now)).toBeUndefined();
+    expect(createCustomSummaryRange('2026-12-01', '2027-01-31', now)).toBeUndefined();
+  });
+});
 
 const emptySummary = {
   diaper: { both: 0, dirty: 0, total: 0, wet: 0 },
@@ -24,6 +42,38 @@ const emptySummary = {
   noteCount: 0,
   sleepMinutes: 0,
 };
+
+describe('year stories', () => {
+  it('covers exactly one local leap year for one baby', async () => {
+    let cursor = new Date(2028, 0, 1).toISOString();
+    const result = await loadYearRecap({
+      async loadSummary({ babyId, startAt, endAt }) {
+        expect(babyId).toBe('baby-a');
+        expect(startAt).toBe(cursor);
+        expect(Date.parse(endAt) - Date.parse(startAt)).toBeLessThan(31 * 86400000);
+        cursor = endAt;
+        return { ...emptySummary, noteCount: 2 };
+      },
+    }, 'baby-a', 2028, new AbortController().signal);
+    expect(cursor).toBe(new Date(2029, 0, 1).toISOString());
+    expect(result?.notes).toBe(28);
+  });
+
+  it('stops loading when the profile changes', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    expect(await loadYearRecap({ loadSummary: async () => { throw Error(); } },
+      'baby-a', 2026, controller.signal)).toBeNull();
+  });
+
+  it('only accepts active campaigns with trusted images', () => {
+    const slide = { headline: 'Hola', caption: 'Niduna' };
+    const campaign = { title: 'Hola', startsAt: '2027-01-01', endsAt: '2027-01-04', slides: [slide] };
+    const invalid = { ...campaign, slides: [{ ...slide, image: 'https://other.invalid/x.png' }] };
+    expect(activeStories([campaign, invalid], Date.parse(campaign.startsAt))).toEqual([campaign]);
+    expect(activeStories([campaign], Date.parse(campaign.endsAt))).toEqual([]);
+  });
+});
 
 describe('daily care summary', () => {
   it('creates a rolling 24-hour range split into four-hour buckets', () => {

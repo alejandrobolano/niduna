@@ -153,7 +153,7 @@ function renderContacts(contacts: BabyContact[]): string {
   </section>`;
 }
 
-function renderTable(events: CareEvent[], columns: CareReportColumn[], volumeUnit: FeedingVolumeUnit): string {
+async function renderTable(events: CareEvent[], columns: CareReportColumn[], volumeUnit: FeedingVolumeUnit): Promise<string> {
   const headers: Record<CareReportColumn, string> = {
     author: 'Registrado por',
     date: 'Fecha',
@@ -161,23 +161,30 @@ function renderTable(events: CareEvent[], columns: CareReportColumn[], volumeUni
     type: 'Tipo',
   };
 
+  const rows: string[] = [];
+  for (const event of events) {
+    if (rows.length % 100 === 0) await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    const cells = columns.map((column) => {
+      let value: string;
+      switch (column) {
+        case 'date': value = formatReportDateTime(event.occurredAt); break;
+        case 'detail': value = describeCareEvent(event, volumeUnit); break;
+        case 'author': value = event.recordedByName ?? 'Un familiar'; break;
+        case 'type': value = careEventLabels[event.type]; break;
+      }
+      return `<td class="${column}">${escapeReportHtml(value)}</td>`;
+    });
+    rows.push(`<tr>${cells.join('')}</tr>`);
+  }
   return `<table>
     <thead><tr>${columns.map((column) => `<th class="${column}">${headers[column]}</th>`).join('')}</tr></thead>
     <tbody>
-      ${events.map((event) => {
-        const values: Record<CareReportColumn, string> = {
-          author: event.recordedByName ?? 'Un familiar',
-          date: formatReportDateTime(event.occurredAt),
-          detail: describeCareEvent(event, volumeUnit),
-          type: careEventLabels[event.type],
-        };
-        return `<tr>${columns.map((column) => `<td class="${column}">${escapeReportHtml(values[column])}</td>`).join('')}</tr>`;
-      }).join('')}
+      ${rows.join('')}
     </tbody>
   </table>`;
 }
 
-export function createCareReportHtml({
+export async function createCareReportHtml({
   babyName,
   columns,
   contacts,
@@ -186,7 +193,7 @@ export function createCareReportHtml({
   filterLabel,
   generatedAt = new Date(),
   volumeUnit = 'ml',
-}: CareReportInput): string {
+}: CareReportInput): Promise<string> {
   const safeBabyName = escapeReportHtml(babyName);
   const safeFamilyName = escapeReportHtml(familyName);
   const generatedLabel = formatReportDateTime(generatedAt);
@@ -266,7 +273,7 @@ export function createCareReportHtml({
         ${renderSummaryCards(events, volumeUnit)}
         ${renderContacts(contacts)}
         <h2>Detalle de registros</h2>
-        ${renderTable(events, columns, volumeUnit)}
+        ${await renderTable(events, columns, volumeUnit)}
       </main>
       <section class="report-end">
         <p class="notice"><strong>Importante:</strong> este informe ayuda a coordinar el cuidado familiar. No sustituye una historia clínica, una valoración médica ni los servicios de emergencia.</p>

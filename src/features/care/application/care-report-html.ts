@@ -7,11 +7,10 @@ export function escapeReportHtml(value: string): string {
     .replaceAll("'", '&#039;');
 }
 
+const reportDateTime = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short' });
+
 export function formatReportDateTime(value: string | Date): string {
-  return new Intl.DateTimeFormat('es-ES', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(typeof value === 'string' ? new Date(value) : value);
+  return reportDateTime.format(typeof value === 'string' ? new Date(value) : value);
 }
 
 export function createReportSafeName(value: string): string {

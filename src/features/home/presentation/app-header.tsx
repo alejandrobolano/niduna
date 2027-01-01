@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import type { BabyLifeStage } from '@/features/baby-profile/domain/baby-profile';
 import type {
@@ -43,7 +43,9 @@ export function AppHeader({
 }: AppHeaderProps) {
   return (
     <View style={[styles.header, compact && styles.headerCompact]}>
-      <NidunaBrand compact={compact} />
+      <Pressable accessibilityLabel="Ir a Relevo" accessibilityRole="button" hitSlop={4} onPress={() => onChangeSection('handoff')}>
+        <NidunaBrand compact={compact} />
+      </Pressable>
       {compact ? null : (
         <View style={styles.navigation}>
           <AppSectionNavigation

@@ -17,7 +17,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react-native';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -526,6 +526,7 @@ function DashboardContent({
   onOpenExpenses,
   onOpenMedications,
   onQuickActionsLayout,
+  onQuickActionsTarget,
   onRefresh,
   prenatalContent,
   storiesContent,
@@ -541,6 +542,7 @@ function DashboardContent({
   onOpenExpenses: () => void;
   onOpenMedications: () => void;
   onQuickActionsLayout?: (layout: LayoutRectangle) => void;
+  onQuickActionsTarget: (target: ComponentRef<typeof View> | null) => void;
   onRefresh: () => void;
   prenatalContent?: ReactNode;
   storiesContent?: ReactNode;
@@ -584,7 +586,7 @@ function DashboardContent({
 
     onQuickActionsLayout?.({
       ...layout,
-      y: dashboardOffset.current + dashboardSectionsOffset.current + layout.y,
+      y: spacing.lg + dashboardOffset.current + dashboardSectionsOffset.current + layout.y,
     });
   }
 
@@ -753,6 +755,7 @@ function DashboardContent({
             {!wide ? storiesContent : null}
             {dashboard.canRecord ? (
               <View
+                ref={onQuickActionsTarget}
                 onLayout={(event) => {
                   quickActionsLocalLayout.current = event.nativeEvent.layout;
                   reportQuickActionsLayout();
@@ -882,7 +885,19 @@ export function CareHandoffScreen({
   const [action, setAction] = useState<CareAction | undefined>(initialAction);
   const [editingEvent, setEditingEvent] = useState<CareEvent>();
   const [isQuickActionPickerOpen, setIsQuickActionPickerOpen] = useState(false);
-  const [showQuickActionAccess, setShowQuickActionAccess] = useState(false);
+  const [showQuickActionAccess, setShowQuickActionAccess] = useState(true);
+  const [quickActionsTarget, setQuickActionsTarget] = useState<ComponentRef<typeof View> | null>(null);
+  const observeVisibility = typeof IntersectionObserver !== 'undefined' &&
+    typeof Element !== 'undefined' && quickActionsTarget instanceof Element;
+
+  useEffect(() => {
+    if (!observeVisibility) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry) setShowQuickActionAccess(!entry.isIntersecting || entry.intersectionRatio < 1);
+    }, { threshold: 1 });
+    observer.observe(quickActionsTarget);
+    return () => observer.disconnect();
+  }, [observeVisibility, quickActionsTarget]);
   const [now, setNow] = useState(() => new Date());
   const quickActionsLayout = useRef<LayoutRectangle | null>(null);
   const scrollOffset = useRef(0);
@@ -983,6 +998,7 @@ export function CareHandoffScreen({
   }
 
   function updateQuickActionAccess(scrollOffset: number) {
+    if (observeVisibility) return;
     const layout = quickActionsLayout.current;
     const viewportHeight = scrollViewportHeight.current;
 
@@ -993,7 +1009,7 @@ export function CareHandoffScreen({
       !layout ||
       viewportHeight === 0
     ) {
-      setShowQuickActionAccess(false);
+      setShowQuickActionAccess(true);
       return;
     }
 
@@ -1122,6 +1138,7 @@ export function CareHandoffScreen({
             onOpenExpenses={onOpenExpenses}
             onOpenMedications={onOpenMedications}
             onQuickActionsLayout={handleQuickActionsLayout}
+            onQuickActionsTarget={setQuickActionsTarget}
             onRefresh={handleRefresh}
             prenatalContent={
               <PrenatalContractionTracker
