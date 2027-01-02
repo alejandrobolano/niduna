@@ -51,9 +51,9 @@ const emptySummary = {
 
 describe('scheduled stories', () => {
   it('switches on the last local day, including leap years', () => {
-    expect(recapPeriods(new Date(2028, 1, 28))[0].month).toBe(0);
+    expect(recapPeriods(new Date(2028, 1, 28))).toEqual([]);
     expect(recapPeriods(new Date(2028, 1, 29))[0].month).toBe(1);
-    expect(recapPeriods(new Date(2027, 11, 30))[1].year).toBe(2026);
+    expect(recapPeriods(new Date(2027, 11, 30))).toEqual([]);
     expect(recapPeriods(new Date(2027, 11, 31))).toEqual(recapPeriods(new Date(2028, 0, 1)));
     expect(recapPeriods(new Date(2027, 11, 31))[1].year).toBe(2027);
     const story = { title: 'Reyes', month: 1, day: 6, slides: [{ headline: 'Hola', caption: 'Reyes' }] };
@@ -62,6 +62,20 @@ describe('scheduled stories', () => {
     expect(readStorySettings({ monthlyWrapped: false }).monthlyWrapped).toBe(false);
     expect(holidayStory(new Date(2027, 0, 6), calendar)?.title).toBe('Reyes');
     expect(holidayStory(new Date(2027, 0, 7), calendar)).toBeUndefined();
+  });
+
+  it.each([1, 2, 3])('expires both recaps after %i local calendar days including closing day', days => {
+    const settings = readStorySettings({ wrappedVisibleDays: days });
+    expect(recapPeriods(new Date(2027, 11, 30 + days, 23, 59), settings.wrappedVisibleDays)).toHaveLength(2);
+    expect(recapPeriods(new Date(2028, 0, days), settings.wrappedVisibleDays)).toEqual([]);
+    expect(recapPeriods(new Date(2028, 1, 28 + days), settings.wrappedVisibleDays)).toHaveLength(1);
+    expect(recapPeriods(new Date(2028, 2, days), settings.wrappedVisibleDays)).toEqual([]);
+  });
+
+  it('uses three days for missing or invalid settings', () => {
+    for (const wrappedVisibleDays of [undefined, 0, 4, 1.5, '2']) {
+      expect(readStorySettings({ wrappedVisibleDays }).wrappedVisibleDays).toBe(3);
+    }
   });
 
   it('only counts the selected month through the time of opening', async () => {

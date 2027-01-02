@@ -60,7 +60,9 @@ export function readCalendar(input: unknown): Holiday[] {
 
 export function readStorySettings(input: unknown) {
   const values = input && typeof input === 'object' ? input : {};
+  const days = 'wrappedVisibleDays' in values ? values.wrappedVisibleDays : undefined;
   return {
+    wrappedVisibleDays: days === 1 || days === 2 ? days : 3,
     monthlyWrapped: !('monthlyWrapped' in values) || values.monthlyWrapped !== false,
     annualWrapped: !('annualWrapped' in values) || values.annualWrapped !== false,
     holidays: !('holidays' in values) || values.holidays !== false,

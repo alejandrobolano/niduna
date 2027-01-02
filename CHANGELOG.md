@@ -7,6 +7,8 @@ versión correspondiente.
 
 ## Unreleased
 
+- Los Wrapped mensual y anual se muestran hasta tres días, contando el día de cierre.
+
 - Las felicitaciones y los avisos de Niduna pueden actualizarse sin instalar una nueva versión de la app.
 
 - En Relevo, «Registrar» se reduce a un botón «+» al desplazarte y se oculta al ver los accesos rápidos.

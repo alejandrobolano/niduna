@@ -91,7 +91,7 @@ export function NidunaStories(profile: Profile) {
   }, [today]);
   const { campaigns, calendar, settings } = useStoryFeed(today);
   const holiday = holidayStory(today, calendar);
-  const periods = recapPeriods(today).filter(period =>
+  const periods = recapPeriods(today, settings.wrappedVisibleDays).filter(period =>
     period.month === undefined ? settings.annualWrapped : settings.monthlyWrapped);
 
   return <>

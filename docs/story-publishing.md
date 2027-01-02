@@ -2,7 +2,7 @@
 
 Edit the JSON values in Cloudflare Workers KV. Use niduna-stories-dev first, then copy approved content to niduna-stories-prod. Changes propagate asynchronously. Reopen Relevo after saving.
 
-- stories:settings: boolean flags monthlyWrapped, annualWrapped, holidays and announcements. All default to true.
+- stories:settings: boolean flags monthlyWrapped, annualWrapped, holidays and announcements. All default to true. Set `"wrappedVisibleDays": 3` in the same object for both recaps. Accepts 1, 2 or 3 local calendar days including the closing day. Missing or invalid values default to 3.
 - stories:calendar: recurring public greetings by local month and day. Edit one entry in the existing array. Set enabled to false to skip an entry. Use [] to clear. The bundled default-calendar.json is the offline fallback.
 - stories:announcements: one-off public stories with UTC timestamps, as below. Use [] to clear. The legacy NIDUNA_STORIES secret is only read if this key is missing.
 
