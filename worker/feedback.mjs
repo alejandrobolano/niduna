@@ -1,4 +1,4 @@
-import { activeStories } from '../src/features/family-stories/domain/story-campaign.ts';
+import { activeStories, readCalendar, readStorySettings } from '../src/features/family-stories/domain/story-campaign.ts';
 import { prepareFeedback } from '../src/features/feedback/domain/feedback.ts';
 import { getFeedbackToken } from './github-app.mjs';
 
@@ -67,15 +67,28 @@ async function createDiscussion(draft, token) {
     ? reply(201, { url }) : reply(502);
 }
 
+async function storyFeed(env, version) {
+  const keys = ['stories:settings', 'stories:announcements'];
+  if (version === '2') keys.push('stories:calendar');
+  const records = await env.STORIES?.get(keys, 'json');
+  const settings = readStorySettings(records?.get('stories:settings'));
+  const scheduled = records?.get('stories:announcements') ?? JSON.parse(env.NIDUNA_STORIES ?? '[]');
+  const announcements = settings.announcements ? activeStories(scheduled, Date.now()) : [];
+  if (version !== '2') return announcements;
+  const entries = records?.get('stories:calendar');
+  const calendar = settings.holidays && entries == null ? null : readCalendar(settings.holidays ? entries : []);
+  return { settings, announcements, calendar };
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/api/stories') {
       if (request.method !== 'GET') return reply(405);
       try {
-        return reply(200, activeStories(JSON.parse(env.NIDUNA_STORIES ?? '[]'), Date.now()));
+        return reply(200, await storyFeed(env, url.searchParams.get('v')));
       } catch {
-        return reply(200, []);
+        return reply(503, []);
       }
     }
     if (url.pathname !== '/api/feedback') return env.ASSETS.fetch(request);

@@ -1,0 +1,156 @@
+[
+  {
+    "month": 1,
+    "day": 1,
+    "title": "Año Nuevo",
+    "slides": [
+      {
+        "headline": "¡Feliz Año Nuevo!",
+        "caption": "Que sobren las risas y que el primer pañal limpio del año dure más de cinco minutos."
+      }
+    ]
+  },
+  {
+    "month": 1,
+    "day": 6,
+    "title": "Reyes",
+    "slides": [
+      {
+        "headline": "¡Felices Reyes!",
+        "caption": "Melchor trae pañales, Gaspar trae toallitas y Baltasar… ¡por fin alguien que cubre la toma de las tres!"
+      }
+    ]
+  },
+  {
+    "month": 2,
+    "day": 14,
+    "title": "San Valentín",
+    "slides": [
+      {
+        "headline": "¡Feliz día del amor!",
+        "caption": "Hay muchas formas de decir «te quiero». Nuestra favorita: «Sigue durmiendo, este pañal lo cambio yo»."
+      }
+    ]
+  },
+  {
+    "month": 3,
+    "day": 20,
+    "title": "Alegría",
+    "slides": [
+      {
+        "headline": "¡Feliz día de la felicidad!",
+        "caption": "Una sonrisa sin dientes, un eructo a tiempo y una camiseta que sigue limpia. Hoy lo tenemos todo."
+      }
+    ]
+  },
+  {
+    "month": 4,
+    "day": 23,
+    "title": "Libros",
+    "slides": [
+      {
+        "headline": "¡Feliz Día del Libro!",
+        "caption": "Érase una vez un bebé que se durmió al primer intento. Sí, hoy leemos fantasía."
+      }
+    ]
+  },
+  {
+    "month": 5,
+    "day": 15,
+    "title": "Familias",
+    "slides": [
+      {
+        "headline": "¡Feliz Día de las Familias!",
+        "caption": "Un equipo de verdad sabe pasarse el bebé, las toallitas y el último café sin derramar ni una gota."
+      }
+    ]
+  },
+  {
+    "month": 6,
+    "day": 21,
+    "title": "Música",
+    "slides": [
+      {
+        "headline": "¡Feliz Día de la Música!",
+        "caption": "Hoy vuelve el gran éxito de la casa: la misma nana, en directo, por decimoquinta vez."
+      }
+    ]
+  },
+  {
+    "month": 7,
+    "day": 26,
+    "title": "Abuelos",
+    "slides": [
+      {
+        "headline": "¡Feliz día de los abuelos!",
+        "caption": "Dicen que vienen solo a saludar. Tres canciones y dos pañales después, el bebé ya tiene club de fans."
+      }
+    ]
+  },
+  {
+    "month": 8,
+    "day": 19,
+    "title": "Fotos",
+    "slides": [
+      {
+        "headline": "¡Feliz Día de la Fotografía!",
+        "caption": "Una foto para recordar la primera sonrisa y otras 87 por si acaso."
+      }
+    ]
+  },
+  {
+    "month": 9,
+    "day": 8,
+    "title": "Lectura",
+    "slides": [
+      {
+        "headline": "¡A celebrar la lectura!",
+        "caption": "Hoy practicamos con el cuento favorito del bebé. Ya va por la segunda página… ¡a mordiscos!"
+      }
+    ]
+  },
+  {
+    "month": 10,
+    "day": 31,
+    "title": "Halloween",
+    "slides": [
+      {
+        "headline": "¡Feliz Halloween!",
+        "caption": "¿Truco o trato? El verdadero susto es oír ese ruidito justo después de abrochar el body."
+      }
+    ]
+  },
+  {
+    "month": 11,
+    "day": 20,
+    "title": "Infancia",
+    "slides": [
+      {
+        "headline": "¡Feliz Día de la Infancia!",
+        "caption": "Hoy manda la gente pequeña. Bueno, como ayer, pero hoy con celebración y babero de gala."
+      }
+    ]
+  },
+  {
+    "month": 12,
+    "day": 25,
+    "title": "Navidad",
+    "slides": [
+      {
+        "headline": "¡Feliz Navidad!",
+        "caption": "El regalo estrella ya tiene ganador: la caja de cartón. El papel de regalo queda en segundo lugar."
+      }
+    ]
+  },
+  {
+    "month": 12,
+    "day": 31,
+    "title": "Fin de año",
+    "slides": [
+      {
+        "headline": "¡Feliz fin de año!",
+        "caption": "Doce campanadas, tres bostezos y un pañal de última hora. ¡Por otro año de primeras veces!"
+      }
+    ]
+  }
+]

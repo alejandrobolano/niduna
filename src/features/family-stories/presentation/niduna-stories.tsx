@@ -6,8 +6,13 @@ import { formatSummaryDuration } from '@/features/care-summary/domain/daily-care
 import { supabaseCareSummaryRepository } from '@/features/care-summary/infrastructure/supabase-care-summary-repository';
 import { NuniMascot } from '@/shared/presentation/nuni-mascot';
 import { colors } from '@/shared/presentation/theme';
-import { loadYearRecap } from '../application/year-recap';
-import { activeStories, type StoryCampaign, type StorySlide } from '../domain/story-campaign';
+import { loadRecap } from '../application/load-recap';
+import defaultCalendar from '../domain/default-calendar.json';
+import { holidayStory, recapPeriods, type RecapPeriod } from '../domain/story-calendar';
+
+import { activeStories, readCalendar, readStorySettings, type StoryCampaign, type StorySlide } from '../domain/story-campaign';
+
+type Story = Pick<StoryCampaign, 'title' | 'slides'> | RecapPeriod;
 
 const ink = '#161638';
 const backgrounds = ['#89EFCE', '#FF9986', '#FFDA62', '#C1ACFF', '#91D5FF'];
@@ -15,40 +20,36 @@ const host = __DEV__ || process.env.EXPO_PUBLIC_WEB_ENV === 'development'
   ? 'https://dev.niduna.com' : 'https://app.niduna.com';
 const endpoint = Platform.OS === 'web' ? '/api/stories' : host + '/api/stories';
 
-function useCampaigns() {
-  const [stories, setStories] = useState<StoryCampaign[]>([]);
+function useStoryFeed(today: Date) {
+  const [stories, setStories] = useState({
+    campaigns: Array<StoryCampaign>(),
+    calendar: defaultCalendar,
+    settings: readStorySettings(null),
+  });
   useEffect(() => {
-    let request: AbortController | undefined;
-    function refresh() {
-      request?.abort();
-      const controller = new AbortController();
-      request = controller;
-      fetch(endpoint, { signal: controller.signal })
-        .then(response => response.ok ? response.json() : [])
-        .then(data => {
-          if (!controller.signal.aborted) setStories(activeStories(data, Date.now()));
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) setStories([]);
+    const controller = new AbortController();
+    fetch(endpoint + '?v=2', { signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(data => {
+        if (controller.signal.aborted || !data) return;
+        setStories({
+          campaigns: activeStories(Array.isArray(data) ? data : data.announcements, Date.now()),
+          calendar: Array.isArray(data.calendar) ? readCalendar(data.calendar) : defaultCalendar,
+          settings: readStorySettings(data.settings),
         });
-    }
-    refresh();
-    const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') refresh();
-    });
-    return () => {
-      subscription.remove();
-      request?.abort();
-    };
-  }, []);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [today]);
   return stories;
 }
 
 type Profile = { babyId: string; babyName: string; familyName: string };
-type Totals = NonNullable<Awaited<ReturnType<typeof loadYearRecap>>>;
+type Totals = NonNullable<Awaited<ReturnType<typeof loadRecap>>>;
 
-function recapSlides(year: number, name: string, totals: Totals): StorySlide[] {
+function recapSlides(period: RecapPeriod, name: string, totals: Totals): StorySlide[] {
   const slides: StorySlide[] = [];
+  const title = period.label.charAt(0).toUpperCase() + period.label.slice(1);
   const { feedings, diapers, sleepMinutes, notes } = totals;
   if (feedings) slides.push({
     headline: feedings.toLocaleString('es-ES'),
@@ -66,25 +67,48 @@ function recapSlides(year: number, name: string, totals: Totals): StorySlide[] {
     headline: notes.toLocaleString('es-ES'),
     caption: notes === 1 ? 'nota para recordar.' : 'notas para recordar esos pequeños detalles.',
   });
-  if (!slides.length) return [{ headline: String(year), caption: 'No hay tomas, pañales, sueño ni notas disponibles para este año.' }];
+  if (!slides.length) return [{ headline: title, caption: 'No hay tomas, pañales, sueño ni notas disponibles para este periodo.' }];
   return [
-    { headline: String(year), caption: 'El año de ' + name },
+    { headline: title, caption: period.month === undefined ? 'El año de ' + name : 'El mes de ' + name },
     ...slides,
     { headline: '¡Qué equipo!', caption: 'Detrás de cada registro hubo alguien cuidando de ' + name + '. Gracias por estar ahí.' },
   ];
 }
 
 export function NidunaStories(profile: Profile) {
-  const campaigns = useCampaigns();
-  const [selected, select] = useState<StoryCampaign | number>();
-  const year = new Date().getFullYear() - 1;
+  const [selected, select] = useState<Story>();
+  const [today, setToday] = useState(() => new Date());
+  useEffect(() => {
+    const next = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+    const timer = setTimeout(() => setToday(new Date()), Math.max(0, next.getTime() - Date.now()));
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') setToday(new Date());
+    });
+    return () => {
+      clearTimeout(timer);
+      subscription.remove();
+    };
+  }, [today]);
+  const { campaigns, calendar, settings } = useStoryFeed(today);
+  const holiday = holidayStory(today, calendar);
+  const periods = recapPeriods(today, settings.wrappedVisibleDays).filter(period =>
+    period.month === undefined ? settings.annualWrapped : settings.monthlyWrapped);
+
   return <>
-    {year >= 2026 && <Pressable accessibilityRole="button" accessibilityLabel={'Niduna Wrapped ' + year}
-      onPress={() => select(year)} style={styles.bubble}>
-      <View style={styles.cover}><Text style={styles.year}>{year}</Text></View>
-      <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: '800' }}>Mi año</Text>
+    {holiday && <Pressable accessibilityRole="button" style={styles.bubble} onPress={() => select(holiday)}>
+      <View style={[styles.cover, styles.festive]}><NuniMascot size={44} /></View>
+      <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: '800' }}>{holiday.title}</Text>
     </Pressable>}
-    {campaigns.map(story => (
+    {periods.map(period => (
+      <Pressable key={period.label} accessibilityRole="button" accessibilityLabel={'Niduna Wrapped ' + period.label}
+        onPress={() => select(period)} style={styles.bubble}>
+        <View style={[styles.cover, period.month !== undefined && styles.month]}>
+          <Text style={styles.year}>{period.label.slice(0, period.month === undefined ? 4 : 3).toUpperCase()}</Text>
+        </View>
+        <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: '800' }}>{period.month === undefined ? 'Mi año' : 'Mi mes'}</Text>
+      </Pressable>
+    ))}
+    {activeStories(campaigns, today.getTime()).map(story => (
       <Pressable accessibilityRole="button" key={story.startsAt + story.title} style={styles.bubble} onPress={() => select(story)}>
         <View style={styles.cover}><NuniMascot size={44} /></View>
         <Text numberOfLines={1} style={{ color: colors.textMuted, fontSize: 11 }}>{story.title}</Text>
@@ -95,14 +119,14 @@ export function NidunaStories(profile: Profile) {
 }
 
 function StoryViewer({ babyId, babyName, familyName, selected, close }: Profile & {
-  selected: StoryCampaign | number; close: () => void;
+  selected: Story; close: () => void;
 }) {
   const [index, setIndex] = useState(0);
-  const [slides, setSlides] = useState<StorySlide[]>(typeof selected === 'number' ? [] : selected.slides);
+  const [slides, setSlides] = useState<StorySlide[]>('year' in selected ? [] : selected.slides);
   useEffect(() => {
-    if (typeof selected !== 'number') return;
+    if (!('year' in selected)) return;
     const controller = new AbortController();
-    loadYearRecap(supabaseCareSummaryRepository, babyId, selected, controller.signal)
+    loadRecap(supabaseCareSummaryRepository, babyId, selected, controller.signal)
       .then(totals => {
         if (totals && !controller.signal.aborted) setSlides(recapSlides(selected, babyName, totals));
       })
@@ -122,7 +146,7 @@ function StoryViewer({ babyId, babyName, familyName, selected, close }: Profile 
           {slides.map((_, i) => <View key={i} style={{ height: 4, flex: 1, backgroundColor: ink, opacity: i <= index ? 1 : 0.18 }} />)}
         </View>
         <View style={styles.row}>
-          <Text style={styles.brand}>{typeof selected === 'number' ? 'NIDUNA WRAPPED' : selected.title}</Text>
+          <Text style={styles.brand}>{'year' in selected ? 'NIDUNA WRAPPED' : selected.title}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Cerrar" onPress={close} style={styles.control}><X color={ink} /></Pressable>
         </View>
         {!slide ? <View style={styles.center}><ActivityIndicator color={ink} /><Text style={styles.caption}>Sumando recuerdos…</Text></View> :
@@ -132,7 +156,7 @@ function StoryViewer({ babyId, babyName, familyName, selected, close }: Profile 
             <Text accessibilityRole="header" adjustsFontSizeToFit numberOfLines={slide.headline.length > 12 ? 6 : 2}
               style={[styles.headline, { fontSize: slide.headline.length > 6 ? 42 : 86 }]}>{slide.headline}</Text>
             <Text style={styles.caption}>{slide.caption}</Text>
-            {typeof selected === 'number' && <Text style={styles.family}>{familyName} · {babyName}{'\n'}Según los registros disponibles de {selected}</Text>}
+            {'year' in selected && <Text style={styles.family}>{familyName} · {babyName}{'\n'}Según los registros disponibles de {selected.month === undefined ? selected.year : selected.label + ' de ' + selected.year}</Text>}
           </ScrollView>}
         {slide && <View style={styles.row}>
           {index > 0 && <Pressable accessibilityRole="button" accessibilityLabel="Anterior" style={styles.control} onPress={() => setIndex(index - 1)}><ArrowLeft color={ink} /></Pressable>}
@@ -149,6 +173,8 @@ function StoryViewer({ babyId, babyName, familyName, selected, close }: Profile 
 const styles = StyleSheet.create({
   bubble: { width: 72, alignItems: 'center', gap: 4 },
   cover: { width: 60, height: 60, borderRadius: 30, backgroundColor: backgrounds[0], borderWidth: 3, borderColor: '#9064FF', alignItems: 'center', justifyContent: 'center' },
+  festive: { backgroundColor: backgrounds[2] },
+  month: { backgroundColor: backgrounds[3] },
   year: { color: ink, fontWeight: '900', fontSize: 18, transform: [{ rotate: '-10deg' }] },
   overlay: { flex: 1, backgroundColor: '#080C22EB', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
   card: { width: '100%', maxWidth: 420, height: '90%', maxHeight: 780, padding: 20, borderRadius: 30, overflow: 'hidden' },

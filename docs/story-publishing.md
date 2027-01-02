@@ -1,6 +1,12 @@
 # Publishing Niduna stories
 
-Set the Worker runtime secret `NIDUNA_STORIES` on niduna-dev, then on niduna after preview. Save and deploy the configuration. No client rebuild is needed once the viewer is installed. Use [] to remove all editorial stories.
+Edit the JSON values in Cloudflare Workers KV. Use niduna-stories-dev first, then copy approved content to niduna-stories-prod. Changes propagate asynchronously. Reopen Relevo after saving.
+
+- stories:settings: boolean flags monthlyWrapped, annualWrapped, holidays and announcements. All default to true. Set `"wrappedVisibleDays": 3` in the same object for both recaps. Accepts 1, 2 or 3 local calendar days including the closing day. Missing or invalid values default to 3.
+- stories:calendar: recurring public greetings by local month and day. Edit one entry in the existing array. Set enabled to false to skip an entry. Use [] to clear. The bundled default-calendar.json is the offline fallback.
+- stories:announcements: one-off public stories with UTC timestamps, as below. Use [] to clear. The legacy NIDUNA_STORIES secret is only read if this key is missing.
+
+The v2 endpoint exposes the **entire** public calendar. Never store drafts, secrets or family data here. Only currently active one-off messages are returned.
 
 ```json
 [{"title":"Niduna","startsAt":"2027-01-01T00:00:00Z","endsAt":"2027-01-08T00:00:00Z","slides":[{"headline":"¡Feliz 2027!","caption":"Que cada pañal limpio dure más de cinco minutos."}]}]
@@ -8,4 +14,4 @@ Set the Worker runtime secret `NIDUNA_STORIES` on niduna-dev, then on niduna aft
 
 Everything here is public, including image URLs. Never include personal data. Up to five campaigns, eight slides each. Optional slide field image: HTTPS PNG, JPEG or WebP on niduna.com, dev.niduna.com or app.niduna.com. Reopen Relevo to refresh.
 
-The private annual recap is independent: it uses the previous local calendar year and the signed-in user's existing summary access for the selected baby. No care data is sent to the Worker.
+Monthly and annual recaps use the selected baby's authorized summary on the device. Only their visibility flags are stored in KV. No care data is sent to the Worker.
