@@ -7,6 +7,9 @@ versión correspondiente.
 
 ## Unreleased
 
+- En Relevo, «Registrar» se reduce a un botón «+» al desplazarte y se oculta al ver los accesos rápidos.
+- El último día de cada mes y de cada año llega un nuevo Niduna Wrapped por bebé. También encontrarás felicitaciones en fechas especiales.
+
 - En móvil, el botón «Registrar» queda a la derecha y las fechas de Resumen se apilan para que se lean completas.
 
 - En Historias puedes recorrer el año de cada bebé con los cuidados registrados por su familia. Toca el logo de Niduna para volver a Relevo.

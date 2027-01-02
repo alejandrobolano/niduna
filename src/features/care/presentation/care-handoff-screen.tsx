@@ -17,8 +17,9 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react-native';
-import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
+  Animated,
   Pressable,
   ScrollView,
   Text,
@@ -71,6 +72,7 @@ import { shouldShowQuickActionAccess } from '@/features/care/presentation/quick-
 import type { ContractionRepository } from '@/features/contractions/application/contraction-repository';
 import { PrenatalContractionTracker } from '@/features/contractions/presentation/prenatal-contraction-tracker';
 import type { TextSuggestionRepository } from '@/features/text-suggestions/application/text-suggestion-repository';
+import { useReducedMotion } from '@/shared/presentation/use-reduced-motion';
 import { SheetModal } from '@/shared/presentation/sheet-modal';
 import { NuniMascot } from '@/shared/presentation/nuni-mascot';
 import { ScreenSkeleton } from '@/shared/presentation/loading-skeleton';
@@ -541,7 +543,7 @@ function DashboardContent({
   onOpenBabyProfile: () => void;
   onOpenExpenses: () => void;
   onOpenMedications: () => void;
-  onQuickActionsLayout?: (layout: LayoutRectangle) => void;
+  onQuickActionsLayout: () => void;
   onQuickActionsTarget: (target: ComponentRef<typeof View> | null) => void;
   onRefresh: () => void;
   prenatalContent?: ReactNode;
@@ -550,12 +552,9 @@ function DashboardContent({
 }) {
   const { unit: feedingVolumeUnit } = useFeedingVolumePreference();
   const { width, fontScale } = useWindowDimensions();
-  const dashboardOffset = useRef(0);
-  const quickActionsLocalLayout = useRef<LayoutRectangle | null>(null);
   const wide = width >= 900;
   const stackActivityHeading = width < 360 || fontScale >= 1.5;
   const summaryColumns = width < 360 || fontScale >= 1.5 ? 1 : width < 760 ? 2 : 4;
-  const dashboardSectionsOffset = useRef(0);
   const snapshot = useMemo(
     () => getCareSnapshot(dashboard.events),
     [dashboard.events],
@@ -577,18 +576,6 @@ function DashboardContent({
     now,
   );
 
-  function reportQuickActionsLayout() {
-    const layout = quickActionsLocalLayout.current;
-
-    if (!layout) {
-      return;
-    }
-
-    onQuickActionsLayout?.({
-      ...layout,
-      y: spacing.lg + dashboardOffset.current + dashboardSectionsOffset.current + layout.y,
-    });
-  }
 
   if (isExpected) {
     return (
@@ -619,10 +606,7 @@ function DashboardContent({
 
   return (
     <View
-      onLayout={(event) => {
-        dashboardOffset.current = event.nativeEvent.layout.y;
-        reportQuickActionsLayout();
-      }}
+      onLayout={onQuickActionsLayout}
       style={styles.dashboardContent}
     >
       <ScreenHero
@@ -744,10 +728,7 @@ function DashboardContent({
       ) : null}
 
       <View
-        onLayout={(event) => {
-          dashboardSectionsOffset.current = event.nativeEvent.layout.y;
-          reportQuickActionsLayout();
-        }}
+        onLayout={onQuickActionsLayout}
         style={[styles.dashboardSections, wide && styles.dashboardSectionsWide]}
       >
         {dashboard.canRecord || storiesContent ? (
@@ -755,11 +736,9 @@ function DashboardContent({
             {!wide ? storiesContent : null}
             {dashboard.canRecord ? (
               <View
+                collapsable={false}
                 ref={onQuickActionsTarget}
-                onLayout={(event) => {
-                  quickActionsLocalLayout.current = event.nativeEvent.layout;
-                  reportQuickActionsLayout();
-                }}
+                onLayout={onQuickActionsLayout}
               >
                 <QuickActionsSection
                   isSleeping={Boolean(openSleep)}
@@ -888,6 +867,20 @@ export function CareHandoffScreen({
   const [isQuickActionPickerOpen, setIsQuickActionPickerOpen] = useState(false);
   const [showQuickActionAccess, setShowQuickActionAccess] = useState(true);
   const [quickActionsTarget, setQuickActionsTarget] = useState<ComponentRef<typeof View> | null>(null);
+  const contentRef = useRef<ComponentRef<typeof View>>(null);
+  const [collapsed, setCollapsed] = useState(false);
+  const [expansion] = useState(() => new Animated.Value(1));
+  const reducedMotion = useReducedMotion();
+  useEffect(() => {
+    const animation = Animated.timing(expansion, {
+      toValue: collapsed ? 0 : 1,
+      duration: reducedMotion ? 0 : 180,
+      useNativeDriver: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [collapsed, expansion, reducedMotion]);
+
   const observeVisibility = typeof IntersectionObserver !== 'undefined' &&
     typeof Element !== 'undefined' && quickActionsTarget instanceof Element;
 
@@ -1015,10 +1008,10 @@ export function CareHandoffScreen({
     }
 
     const shouldShow = shouldShowQuickActionAccess(layout, {
-      bottomInset: floatingActionBottomOffset + spacing.sm,
+      bottomInset: 0,
       height: viewportHeight,
       scrollOffset,
-      topInset: spacing.sm,
+      topInset: 0,
     });
 
     setShowQuickActionAccess((current) =>
@@ -1026,13 +1019,26 @@ export function CareHandoffScreen({
     );
   }
 
-  function handleQuickActionsLayout(layout: LayoutRectangle) {
-    quickActionsLayout.current = layout;
-    updateQuickActionAccess(scrollOffset.current);
+  function handleQuickActionsLayout() {
+    const content = contentRef.current;
+    if (observeVisibility || !content || !quickActionsTarget) return;
+    quickActionsTarget.measureLayout(content, (x, y, width, height) => {
+      quickActionsLayout.current = { x, y: y + spacing.lg, width, height };
+      updateQuickActionAccess(scrollOffset.current);
+    });
   }
+
+  const measureInitialActions = useEffectEvent(handleQuickActionsLayout);
+  useEffect(() => {
+    if (!quickActionsTarget || observeVisibility) return;
+    const frame = requestAnimationFrame(() => measureInitialActions());
+    return () => cancelAnimationFrame(frame);
+  }, [quickActionsTarget, observeVisibility]);
 
   function handleScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
     scrollOffset.current = event.nativeEvent.contentOffset.y;
+    if (scrollOffset.current > 48) setCollapsed(true);
+    else if (scrollOffset.current <= 8) setCollapsed(false);
     updateQuickActionAccess(scrollOffset.current);
   }
 
@@ -1123,10 +1129,11 @@ export function CareHandoffScreen({
           scrollViewportHeight.current = event.nativeEvent.layout.height;
           updateQuickActionAccess(scrollOffset.current);
         }}
+        onContentSizeChange={handleQuickActionsLayout}
         onScroll={handleScroll}
         scrollEventThrottle={32}
       >
-        <View style={styles.content}>
+        <View ref={contentRef} collapsable={false} style={styles.content}>
           {topContent}
           <DashboardContent
             dashboard={dashboard}
@@ -1175,7 +1182,13 @@ export function CareHandoffScreen({
           ]}
         >
           <Plus color={colors.onAccent} size={20} />
-          <Text style={styles.floatingQuickActionText}>Registrar</Text>
+          <Animated.View style={{
+            opacity: expansion,
+            overflow: 'hidden',
+            maxWidth: expansion.interpolate({ inputRange: [0, 1], outputRange: [0, 300] }),
+          }}>
+            <Text numberOfLines={1} style={styles.floatingQuickActionText}>Registrar</Text>
+          </Animated.View>
         </Pressable>
       ) : null}
       <QuickActionPicker
@@ -1346,10 +1359,10 @@ const styles = createThemedStyleSheet((colors) => ({
     borderRadius: radius.pill,
     elevation: 4,
     flexDirection: 'row',
-    gap: spacing.sm,
+    minWidth: 56,
     justifyContent: 'center',
     minHeight: 56,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: 18,
     position: 'absolute',
     maxWidth: '92%',
     paddingVertical: spacing.sm,
@@ -1364,6 +1377,7 @@ const styles = createThemedStyleSheet((colors) => ({
     transform: [{ scale: 0.98 }],
   },
   floatingQuickActionText: {
+    paddingLeft: spacing.sm,
     flexShrink: 1,
     textAlign: 'center',
     color: colors.onAccent,

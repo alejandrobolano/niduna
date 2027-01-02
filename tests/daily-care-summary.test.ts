@@ -1,4 +1,5 @@
-import { loadYearRecap } from '../src/features/family-stories/application/year-recap';
+import { loadRecap } from '../src/features/family-stories/application/load-recap';
+import { holidayStory, recapPeriods } from '../src/features/family-stories/domain/story-calendar';
 import { activeStories } from '../src/features/family-stories/domain/story-campaign';
 import { describe, expect, it } from 'vitest';
 
@@ -48,27 +49,44 @@ const emptySummary = {
   sleepMinutes: 0,
 };
 
-describe('year stories', () => {
+describe('scheduled stories', () => {
+  it('switches on the last local day, including leap years', () => {
+    expect(recapPeriods(new Date(2028, 1, 28))[0].month).toBe(0);
+    expect(recapPeriods(new Date(2028, 1, 29))[0].month).toBe(1);
+    expect(recapPeriods(new Date(2027, 11, 30))[1].year).toBe(2026);
+    expect(recapPeriods(new Date(2027, 11, 31))).toEqual(recapPeriods(new Date(2028, 0, 1)));
+    expect(recapPeriods(new Date(2027, 11, 31))[1].year).toBe(2027);
+    expect(holidayStory(new Date(2027, 0, 6))?.title).toBe('Reyes');
+    expect(holidayStory(new Date(2027, 0, 7))).toBeUndefined();
+  });
+
+  it('only counts the selected month through the time of opening', async () => {
+    const now = new Date(2027, 0, 31, 12);
+    await loadRecap({ async loadSummary(query) {
+      expect(query.startAt).toBe(new Date(2027, 0, 1).toISOString());
+      expect(query.endAt).toBe(now.toISOString());
+      return emptySummary;
+    } }, 'baby-a', recapPeriods(now)[0], new AbortController().signal, now);
+  });
+
   it('covers exactly one local leap year for one baby', async () => {
-    let cursor = new Date(2028, 0, 1).toISOString();
-    const result = await loadYearRecap({
+
+    const result = await loadRecap({
       async loadSummary({ babyId, startAt, endAt }) {
         expect(babyId).toBe('baby-a');
-        expect(startAt).toBe(cursor);
-        expect(Date.parse(endAt) - Date.parse(startAt)).toBeLessThan(31 * 86400000);
-        cursor = endAt;
+        expect(startAt).toBe(new Date(2028, 0, 1).toISOString());
+        expect(endAt).toBe(new Date(2029, 0, 1).toISOString());
         return { ...emptySummary, noteCount: 2 };
       },
-    }, 'baby-a', 2028, new AbortController().signal);
-    expect(cursor).toBe(new Date(2029, 0, 1).toISOString());
-    expect(result?.notes).toBe(28);
+    }, 'baby-a', { year: 2028, label: '2028' }, new AbortController().signal, new Date(2029, 0, 2));
+    expect(result?.notes).toBe(2);
   });
 
   it('stops loading when the profile changes', async () => {
     const controller = new AbortController();
     controller.abort();
-    expect(await loadYearRecap({ loadSummary: async () => { throw Error(); } },
-      'baby-a', 2026, controller.signal)).toBeNull();
+    expect(await loadRecap({ loadSummary: async () => { throw Error(); } },
+      'baby-a', { year: 2026, label: '2026' }, controller.signal)).toBeNull();
   });
 
   it('only accepts active campaigns with trusted images', () => {
