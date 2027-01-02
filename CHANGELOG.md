@@ -123,6 +123,21 @@ versión correspondiente.
 * abre los accesos del widget en el bebé correcto y evita cargas duplicadas en Relevo
 * distribuye las tres tarjetas del widget de forma homogénea en todo el ancho disponible
 
+## [2.2.0](https://github.com/alejandrobolano/niduna/compare/niduna-v2.1.0...niduna-v2.2.0) (2027-01-02)
+
+
+### Nuevas funciones
+
+* limit monthly and annual Wrapped to a shared configurable three-day window ([bca479b](https://github.com/alejandrobolano/niduna/commit/bca479b8058b3a016141442e2ddae9e83f08fa17))
+* manage public stories and recap visibility through isolated Workers KV bindings ([d0a9ae3](https://github.com/alejandrobolano/niduna/commit/d0a9ae3b1e43e364e66190a891eb2833ceb3d521))
+* monthly Wrapped, seasonal stories and adaptive care button ([481458c](https://github.com/alejandrobolano/niduna/commit/481458c8abd61f6009dc3165f7a9fce9b367de67))
+* schedule monthly recaps and holiday stories and adapt the floating care button ([4179a9f](https://github.com/alejandrobolano/niduna/commit/4179a9f342849db19f023f46255e506ae0ebdc59))
+
+
+### Correcciones
+
+* collapse floating care access when the start leaves the viewport ([e2250de](https://github.com/alejandrobolano/niduna/commit/e2250de474556c6843a2f7403bb22daf77e82cc9))
+
 ## [2.1.0](https://github.com/alejandrobolano/niduna/compare/niduna-v2.0.0...niduna-v2.1.0) (2027-01-01)
 
 
