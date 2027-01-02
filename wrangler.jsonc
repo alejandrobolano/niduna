@@ -15,6 +15,7 @@
   },
   "env": {
     "development": {
+      "kv_namespaces": [{ "binding": "STORIES", "id": "ca2f568747384fbd8d5ec4f923a261d4" }],
       "ratelimits": [{ "name": "FEEDBACK_LIMIT", "namespace_id": "16101", "simple": { "limit": 2, "period": 60 } }],
       "name": "niduna-dev",
       "workers_dev": false,
@@ -27,6 +28,7 @@
       ]
     },
     "production": {
+      "kv_namespaces": [{ "binding": "STORIES", "id": "6a7b3cd6200c45278d3280e2dede2999" }],
       "ratelimits": [{ "name": "FEEDBACK_LIMIT", "namespace_id": "16102", "simple": { "limit": 2, "period": 60 } }],
       "name": "niduna",
       "workers_dev": false,

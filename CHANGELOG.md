@@ -7,6 +7,8 @@ versión correspondiente.
 
 ## Unreleased
 
+- Las felicitaciones y los avisos de Niduna pueden actualizarse sin instalar una nueva versión de la app.
+
 - En Relevo, «Registrar» se reduce a un botón «+» al desplazarte y se oculta al ver los accesos rápidos.
 - El último día de cada mes y de cada año llega un nuevo Niduna Wrapped por bebé. También encontrarás felicitaciones en fechas especiales.
 

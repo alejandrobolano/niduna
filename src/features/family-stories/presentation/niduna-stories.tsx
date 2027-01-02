@@ -7,9 +7,10 @@ import { supabaseCareSummaryRepository } from '@/features/care-summary/infrastru
 import { NuniMascot } from '@/shared/presentation/nuni-mascot';
 import { colors } from '@/shared/presentation/theme';
 import { loadRecap } from '../application/load-recap';
+import defaultCalendar from '../domain/default-calendar.json';
 import { holidayStory, recapPeriods, type RecapPeriod } from '../domain/story-calendar';
 
-import { activeStories, type StoryCampaign, type StorySlide } from '../domain/story-campaign';
+import { activeStories, readCalendar, readStorySettings, type StoryCampaign, type StorySlide } from '../domain/story-campaign';
 
 type Story = Pick<StoryCampaign, 'title' | 'slides'> | RecapPeriod;
 
@@ -19,32 +20,27 @@ const host = __DEV__ || process.env.EXPO_PUBLIC_WEB_ENV === 'development'
   ? 'https://dev.niduna.com' : 'https://app.niduna.com';
 const endpoint = Platform.OS === 'web' ? '/api/stories' : host + '/api/stories';
 
-function useCampaigns() {
-  const [stories, setStories] = useState<StoryCampaign[]>([]);
+function useStoryFeed(today: Date) {
+  const [stories, setStories] = useState({
+    campaigns: Array<StoryCampaign>(),
+    calendar: defaultCalendar,
+    settings: readStorySettings(null),
+  });
   useEffect(() => {
-    let request: AbortController | undefined;
-    function refresh() {
-      request?.abort();
-      const controller = new AbortController();
-      request = controller;
-      fetch(endpoint, { signal: controller.signal })
-        .then(response => response.ok ? response.json() : [])
-        .then(data => {
-          if (!controller.signal.aborted) setStories(activeStories(data, Date.now()));
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) setStories([]);
+    const controller = new AbortController();
+    fetch(endpoint + '?v=2', { signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(data => {
+        if (controller.signal.aborted || !data) return;
+        setStories({
+          campaigns: activeStories(Array.isArray(data) ? data : data.announcements, Date.now()),
+          calendar: Array.isArray(data.calendar) ? readCalendar(data.calendar) : defaultCalendar,
+          settings: readStorySettings(data.settings),
         });
-    }
-    refresh();
-    const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') refresh();
-    });
-    return () => {
-      subscription.remove();
-      request?.abort();
-    };
-  }, []);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [today]);
   return stories;
 }
 
@@ -80,7 +76,6 @@ function recapSlides(period: RecapPeriod, name: string, totals: Totals): StorySl
 }
 
 export function NidunaStories(profile: Profile) {
-  const campaigns = useCampaigns();
   const [selected, select] = useState<Story>();
   const [today, setToday] = useState(() => new Date());
   useEffect(() => {
@@ -94,13 +89,17 @@ export function NidunaStories(profile: Profile) {
       subscription.remove();
     };
   }, [today]);
-  const holiday = holidayStory(today);
+  const { campaigns, calendar, settings } = useStoryFeed(today);
+  const holiday = holidayStory(today, calendar);
+  const periods = recapPeriods(today).filter(period =>
+    period.month === undefined ? settings.annualWrapped : settings.monthlyWrapped);
+
   return <>
     {holiday && <Pressable accessibilityRole="button" style={styles.bubble} onPress={() => select(holiday)}>
       <View style={[styles.cover, styles.festive]}><NuniMascot size={44} /></View>
       <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: '800' }}>{holiday.title}</Text>
     </Pressable>}
-    {recapPeriods(today).map(period => (
+    {periods.map(period => (
       <Pressable key={period.label} accessibilityRole="button" accessibilityLabel={'Niduna Wrapped ' + period.label}
         onPress={() => select(period)} style={styles.bubble}>
         <View style={[styles.cover, period.month !== undefined && styles.month]}>
@@ -109,7 +108,7 @@ export function NidunaStories(profile: Profile) {
         <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: '800' }}>{period.month === undefined ? 'Mi año' : 'Mi mes'}</Text>
       </Pressable>
     ))}
-    {campaigns.map(story => (
+    {activeStories(campaigns, today.getTime()).map(story => (
       <Pressable accessibilityRole="button" key={story.startsAt + story.title} style={styles.bubble} onPress={() => select(story)}>
         <View style={styles.cover}><NuniMascot size={44} /></View>
         <Text numberOfLines={1} style={{ color: colors.textMuted, fontSize: 11 }}>{story.title}</Text>

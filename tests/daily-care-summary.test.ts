@@ -1,6 +1,6 @@
 import { loadRecap } from '../src/features/family-stories/application/load-recap';
 import { holidayStory, recapPeriods } from '../src/features/family-stories/domain/story-calendar';
-import { activeStories } from '../src/features/family-stories/domain/story-campaign';
+import { activeStories, readCalendar, readStorySettings } from '../src/features/family-stories/domain/story-campaign';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -56,8 +56,12 @@ describe('scheduled stories', () => {
     expect(recapPeriods(new Date(2027, 11, 30))[1].year).toBe(2026);
     expect(recapPeriods(new Date(2027, 11, 31))).toEqual(recapPeriods(new Date(2028, 0, 1)));
     expect(recapPeriods(new Date(2027, 11, 31))[1].year).toBe(2027);
-    expect(holidayStory(new Date(2027, 0, 6))?.title).toBe('Reyes');
-    expect(holidayStory(new Date(2027, 0, 7))).toBeUndefined();
+    const story = { title: 'Reyes', month: 1, day: 6, slides: [{ headline: 'Hola', caption: 'Reyes' }] };
+    const calendar = readCalendar([story, { ...story, day: 32 }, { ...story, enabled: false }]);
+    expect(calendar).toHaveLength(1);
+    expect(readStorySettings({ monthlyWrapped: false }).monthlyWrapped).toBe(false);
+    expect(holidayStory(new Date(2027, 0, 6), calendar)?.title).toBe('Reyes');
+    expect(holidayStory(new Date(2027, 0, 7), calendar)).toBeUndefined();
   });
 
   it('only counts the selected month through the time of opening', async () => {
