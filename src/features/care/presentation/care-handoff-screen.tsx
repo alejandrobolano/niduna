@@ -19,7 +19,6 @@ import {
 } from 'lucide-react-native';
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
-  Animated,
   Pressable,
   ScrollView,
   Text,
@@ -72,7 +71,6 @@ import { shouldShowQuickActionAccess } from '@/features/care/presentation/quick-
 import type { ContractionRepository } from '@/features/contractions/application/contraction-repository';
 import { PrenatalContractionTracker } from '@/features/contractions/presentation/prenatal-contraction-tracker';
 import type { TextSuggestionRepository } from '@/features/text-suggestions/application/text-suggestion-repository';
-import { useReducedMotion } from '@/shared/presentation/use-reduced-motion';
 import { SheetModal } from '@/shared/presentation/sheet-modal';
 import { NuniMascot } from '@/shared/presentation/nuni-mascot';
 import { ScreenSkeleton } from '@/shared/presentation/loading-skeleton';
@@ -869,17 +867,7 @@ export function CareHandoffScreen({
   const [quickActionsTarget, setQuickActionsTarget] = useState<ComponentRef<typeof View> | null>(null);
   const contentRef = useRef<ComponentRef<typeof View>>(null);
   const [collapsed, setCollapsed] = useState(false);
-  const [expansion] = useState(() => new Animated.Value(1));
-  const reducedMotion = useReducedMotion();
-  useEffect(() => {
-    const animation = Animated.timing(expansion, {
-      toValue: collapsed ? 0 : 1,
-      duration: reducedMotion ? 0 : 180,
-      useNativeDriver: false,
-    });
-    animation.start();
-    return () => animation.stop();
-  }, [collapsed, expansion, reducedMotion]);
+  const startMarker = useRef<ComponentRef<typeof View>>(null);
 
   const observeVisibility = typeof IntersectionObserver !== 'undefined' &&
     typeof Element !== 'undefined' && quickActionsTarget instanceof Element;
@@ -890,7 +878,15 @@ export function CareHandoffScreen({
       if (entry) setShowQuickActionAccess(!entry.isIntersecting || entry.intersectionRatio < 1);
     }, { threshold: 1 });
     observer.observe(quickActionsTarget);
-    return () => observer.disconnect();
+    const marker = startMarker.current;
+    const startObserver = new IntersectionObserver(([entry]) => {
+      if (entry) setCollapsed(!entry.isIntersecting);
+    });
+    if (marker instanceof Element) startObserver.observe(marker);
+    return () => {
+      observer.disconnect();
+      startObserver.disconnect();
+    };
   }, [observeVisibility, quickActionsTarget]);
   const [now, setNow] = useState(() => new Date());
   const quickActionsLayout = useRef<LayoutRectangle | null>(null);
@@ -1036,6 +1032,7 @@ export function CareHandoffScreen({
   }, [quickActionsTarget, observeVisibility]);
 
   function handleScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    if (observeVisibility) return;
     scrollOffset.current = event.nativeEvent.contentOffset.y;
     if (scrollOffset.current > 48) setCollapsed(true);
     else if (scrollOffset.current <= 8) setCollapsed(false);
@@ -1134,6 +1131,7 @@ export function CareHandoffScreen({
         scrollEventThrottle={32}
       >
         <View ref={contentRef} collapsable={false} style={styles.content}>
+          <View ref={startMarker} pointerEvents="none" style={styles.startMarker} />
           {topContent}
           <DashboardContent
             dashboard={dashboard}
@@ -1177,18 +1175,15 @@ export function CareHandoffScreen({
           onPress={() => setIsQuickActionPickerOpen(true)}
           style={({ pressed }) => [
             styles.floatingQuickAction,
+            collapsed && styles.floatingQuickActionCompact,
             { bottom: floatingActionBottomOffset, right: Math.max(spacing.lg, (screenWidth - 920) / 2) },
             pressed && styles.floatingQuickActionPressed,
           ]}
         >
           <Plus color={colors.onAccent} size={20} />
-          <Animated.View style={{
-            opacity: expansion,
-            overflow: 'hidden',
-            maxWidth: expansion.interpolate({ inputRange: [0, 1], outputRange: [0, 300] }),
-          }}>
+          {!collapsed && (
             <Text numberOfLines={1} style={styles.floatingQuickActionText}>Registrar</Text>
-          </Animated.View>
+          )}
         </Pressable>
       ) : null}
       <QuickActionPicker
@@ -1353,6 +1348,8 @@ const styles = createThemedStyleSheet((colors) => ({
   expandedChevron: { transform: [{ rotate: '180deg' }] },
   actionPressed: { opacity: 0.72, transform: [{ scale: 0.99 }] },
   actionLabel: { color: colors.text, flex: 1, fontSize: 14, fontWeight: '800' },
+  startMarker: { position: 'absolute', top: 0, left: 0, height: 24, width: 1 },
+  floatingQuickActionCompact: { width: 56, height: 56, paddingHorizontal: 0, paddingVertical: 0 },
   floatingQuickAction: {
     alignItems: 'center',
     backgroundColor: colors.primary,

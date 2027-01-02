@@ -7,6 +7,8 @@ versión correspondiente.
 
 ## Unreleased
 
+- En pantallas estrechas, el botón flotante de Relevo vuelve a mostrar solo «+» al bajar por Actividad.
+
 - Los Wrapped mensual y anual se muestran hasta tres días, contando el día de cierre.
 
 - Las felicitaciones y los avisos de Niduna pueden actualizarse sin instalar una nueva versión de la app.
